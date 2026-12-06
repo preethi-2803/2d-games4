@@ -38,9 +38,23 @@
         { x: 220, y: 205, w: 150, h: 18, kind: "rigging" }
       ],
       astrolabeNodes: [
-        { x: 760, y: 195, r: 22, label: "Main Ring" }
+        {
+          x: 760,
+          y: 195,
+          r: 26,
+          label: "Main Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 0, targetAngle: 90 },
+            { label: "Inner Ring", initialAngle: 45, targetAngle: 225 }
+          ]
+        }
       ],
-      mirrorNodes: [],
+      mirrorNodes: [
+        { id: "m1", x: 495, y: 265, size: 36, angleDeg: 0, targetAngleDeg: 45 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 235, y: 374, mirrorId: "m1", label: "Starboard Mirror Switch" }
+      ],
       ballastZones: []
     },
     {
@@ -61,11 +75,25 @@
         { x: 120, y: 200, w: 160, h: 18, kind: "rigging" }
       ],
       astrolabeNodes: [
-        { x: 495, y: 125, r: 22, label: "Zenith Ring" }
+        {
+          x: 495,
+          y: 125,
+          r: 26,
+          label: "Zenith Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 30, targetAngle: 135 },
+            { label: "Middle Ring", initialAngle: 180, targetAngle: 45 },
+            { label: "Inner Ring", initialAngle: 90, targetAngle: 315 }
+          ]
+        }
       ],
       mirrorNodes: [
-        { x: 200, y: 155, size: 28, angleDeg: 45 },
-        { x: 805, y: 170, size: 28, angleDeg: 135 }
+        { id: "m1", x: 200, y: 155, size: 36, angleDeg: 0, targetAngleDeg: 90 },
+        { id: "m2", x: 805, y: 170, size: 36, angleDeg: 90, targetAngleDeg: 135 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 185, y: 357, mirrorId: "m1", label: "Port Mirror Switch" },
+        { id: "s2", x: 750, y: 337, mirrorId: "m2", label: "Aft Mirror Switch" }
       ],
       ballastZones: [
         { x: 430, y: 448, w: 48, h: 36 }
@@ -76,6 +104,10 @@
   const input = {
     left: false,
     right: false,
+    upPressed: false,
+    downPressed: false,
+    leftPressed: false,
+    rightPressed: false,
     jumpPressed: false,
     interactPressed: false,
     restartPressed: false,
@@ -86,13 +118,28 @@
     }
   };
 
+  const ASTROLABE_STEP_DEG = 15;
+  const ASTROLABE_TOLERANCE_DEG = 10;
+  const ASTROLABE_INTERACT_RANGE = 68;
+  const MIRROR_STEP_DEG = 45;
+  const SWITCH_INTERACT_RANGE = 52;
+
   const gameState = {
     mode: GAME_STATES.MENU,
     levelIndex: 0,
     dawnRemaining: LEVELS[0].dawnSeconds,
     statusMessage: "",
     statusTimer: 0,
-    player: createPlayer(LEVELS[0].spawn)
+    player: createPlayer(LEVELS[0].spawn),
+    astrolabe: {
+      active: false,
+      nearNode: false,
+      selectedRing: 0,
+      rings: [],
+      triangulated: false
+    },
+    mirrors: [],
+    nearSwitch: null
   };
 
   function createPlayer(spawn) {
@@ -111,9 +158,32 @@
   function loadLevel(index) {
     const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
     const level = LEVELS[safeIndex];
+    const node = level.astrolabeNodes[0];
     gameState.levelIndex = safeIndex;
     gameState.dawnRemaining = level.dawnSeconds;
     gameState.player = createPlayer(level.spawn);
+    gameState.astrolabe = {
+      active: false,
+      nearNode: false,
+      selectedRing: 0,
+      rings: node
+        ? node.rings.map((ring) => ({
+            label: ring.label,
+            angle: ring.initialAngle,
+            targetAngle: ring.targetAngle
+          }))
+        : [],
+      triangulated: false
+    };
+    gameState.mirrors = (level.mirrorNodes || []).map((mirror) => ({
+      id: mirror.id,
+      x: mirror.x,
+      y: mirror.y,
+      size: mirror.size,
+      angleDeg: mirror.angleDeg,
+      targetAngleDeg: mirror.targetAngleDeg
+    }));
+    gameState.nearSwitch = null;
     gameState.statusMessage = `${level.name} loaded`;
     gameState.statusTimer = 2.0;
   }
@@ -152,8 +222,22 @@
 
       if (code === "KeyA" || code === "ArrowLeft") {
         input.left = true;
+        if (!event.repeat) {
+          input.leftPressed = true;
+        }
       } else if (code === "KeyD" || code === "ArrowRight") {
         input.right = true;
+        if (!event.repeat) {
+          input.rightPressed = true;
+        }
+      } else if (code === "KeyW" || code === "ArrowUp") {
+        if (!event.repeat) {
+          input.upPressed = true;
+        }
+      } else if (code === "KeyS" || code === "ArrowDown") {
+        if (!event.repeat) {
+          input.downPressed = true;
+        }
       } else if (code === "Space") {
         event.preventDefault();
         if (!event.repeat) {
@@ -279,9 +363,132 @@
     }
   }
 
+  function wrapAngle(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function angleDiff(a, b) {
+    const diff = Math.abs(wrapAngle(a) - wrapAngle(b));
+    return Math.min(diff, 360 - diff);
+  }
+
+  function isRingAligned(ring) {
+    return angleDiff(ring.angle, ring.targetAngle) <= ASTROLABE_TOLERANCE_DEG;
+  }
+
+  function isMirrorAligned(mirror) {
+    return wrapAngle(mirror.angleDeg) === wrapAngle(mirror.targetAngleDeg);
+  }
+
+  function areAllMirrorsAligned() {
+    return gameState.mirrors.every(isMirrorAligned);
+  }
+
+  function findNearestSwitch(level) {
+    const switches = level.mirrorSwitches || [];
+    const p = gameState.player;
+    const px = p.x + p.w / 2;
+    const py = p.y + p.h / 2;
+    for (const sw of switches) {
+      if (Math.hypot(px - sw.x, py - sw.y) <= SWITCH_INTERACT_RANGE) {
+        return sw;
+      }
+    }
+    return null;
+  }
+
+  function activateSwitch(sw) {
+    const mirror = gameState.mirrors.find((m) => m.id === sw.mirrorId);
+    if (!mirror) return;
+    mirror.angleDeg = wrapAngle(mirror.angleDeg + MIRROR_STEP_DEG);
+    const alignedText = isMirrorAligned(mirror) ? "Aligned!" : `Target: ${mirror.targetAngleDeg}°`;
+    setStatus(`${sw.label}: Mirror rotated to ${mirror.angleDeg}° (${alignedText})`, 1.8);
+  }
+
+  function getAstrolabeFeedback() {
+    const rings = gameState.astrolabe.rings;
+    if (rings.length === 0) return "";
+    const alignedCount = rings.filter(isRingAligned).length;
+    if (alignedCount === rings.length) {
+      return "Star bearing successfully triangulated!";
+    }
+    if (alignedCount > 0) {
+      return `Bearing partially aligned (${alignedCount}/${rings.length} rings)`;
+    }
+    return "Ring needs adjustment";
+  }
+
+  function isPlayerNearAstrolabe(level) {
+    const node = level.astrolabeNodes[0];
+    if (!node) return false;
+    const p = gameState.player;
+    const px = p.x + p.w / 2;
+    const py = p.y + p.h / 2;
+    return Math.hypot(px - node.x, py - node.y) <= ASTROLABE_INTERACT_RANGE;
+  }
+
+  function updateAstrolabeInteraction() {
+    const astro = gameState.astrolabe;
+    const rings = astro.rings;
+    if (rings.length === 0) return;
+
+    if (input.upPressed) {
+      astro.selectedRing = (astro.selectedRing - 1 + rings.length) % rings.length;
+    }
+    if (input.downPressed) {
+      astro.selectedRing = (astro.selectedRing + 1) % rings.length;
+    }
+
+    let rotated = false;
+    if (input.leftPressed) {
+      rings[astro.selectedRing].angle = wrapAngle(
+        rings[astro.selectedRing].angle - ASTROLABE_STEP_DEG
+      );
+      rotated = true;
+    }
+    if (input.rightPressed) {
+      rings[astro.selectedRing].angle = wrapAngle(
+        rings[astro.selectedRing].angle + ASTROLABE_STEP_DEG
+      );
+      rotated = true;
+    }
+
+    if (rotated) {
+      const allAligned = rings.every(isRingAligned);
+      if (allAligned && areAllMirrorsAligned()) {
+        astro.triangulated = true;
+        astro.active = false;
+        setStatus("Star bearing successfully triangulated!", 2.5);
+        if (gameState.levelIndex + 1 < LEVELS.length) {
+          gameState.mode = GAME_STATES.LEVEL_COMPLETE;
+        } else {
+          gameState.mode = GAME_STATES.WON;
+        }
+      } else if (allAligned && !areAllMirrorsAligned()) {
+        setStatus("Rings aligned, but mirror panels need rotation!", 1.8);
+      } else {
+        setStatus(getAstrolabeFeedback(), 1.2);
+      }
+    }
+  }
+
   function handleInteractions(level) {
-    if (input.interactPressed) {
-      setStatus("Interact pressed (E) — astrolabe & mirror hooks ready.", 1.5);
+    gameState.astrolabe.nearNode = isPlayerNearAstrolabe(level);
+    gameState.nearSwitch = gameState.astrolabe.active ? null : findNearestSwitch(level);
+
+    if (input.interactPressed && gameState.mode === GAME_STATES.PLAYING) {
+      if (gameState.astrolabe.active) {
+        gameState.astrolabe.active = false;
+        setStatus("Exited astrolabe alignment.", 1.2);
+      } else if (gameState.nearSwitch) {
+        activateSwitch(gameState.nearSwitch);
+      } else if (gameState.astrolabe.nearNode) {
+        gameState.astrolabe.active = true;
+        gameState.astrolabe.selectedRing = 0;
+        setStatus("Aligning astrolabe rings...", 1.5);
+      } else {
+        setStatus("Move closer to a switch or astrolabe to interact.", 1.2);
+      }
     }
 
     if (input.mouse.clicked) {
@@ -289,15 +496,6 @@
         startGame();
       } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
         advanceLevel();
-      } else if (gameState.mode === GAME_STATES.PLAYING) {
-        const hitNode = level.astrolabeNodes.find((node) => {
-          const dx = input.mouse.x - node.x;
-          const dy = input.mouse.y - node.y;
-          return Math.hypot(dx, dy) <= node.r + 8;
-        });
-        if (hitNode) {
-          setStatus(`Selected ${hitNode.label} (placeholder).`, 1.5);
-        }
       }
     }
   }
@@ -318,13 +516,20 @@
     if (gameState.mode === GAME_STATES.PLAYING) {
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
       if (gameState.dawnRemaining <= 0) {
+        gameState.astrolabe.active = false;
         gameState.mode = GAME_STATES.LOST;
+      } else if (gameState.astrolabe.active) {
+        updateAstrolabeInteraction();
       } else {
         updatePlayer(dt, level);
       }
     }
 
     // Clear one-frame edge triggers
+    input.upPressed = false;
+    input.downPressed = false;
+    input.leftPressed = false;
+    input.rightPressed = false;
     input.jumpPressed = false;
     input.interactPressed = false;
     input.restartPressed = false;
@@ -371,27 +576,93 @@
       }
     }
 
-    // Placeholder astrolabe rings
+    // Astrolabe rings in world
     for (const node of level.astrolabeNodes) {
+      const rings = gameState.astrolabe.rings;
+      const ringCount = rings.length || 2;
       ctx.save();
-      ctx.strokeStyle = "#d9b25f";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, node.r * 0.55, 0, Math.PI * 2);
-      ctx.stroke();
+      for (let i = 0; i < ringCount; i++) {
+        const ringRadius = node.r * (1 - i * 0.26);
+        const ring = rings[i];
+        const aligned = ring ? isRingAligned(ring) : false;
+        ctx.strokeStyle = aligned ? "#5fe39d" : "#d9b25f";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, ringRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (ring) {
+          const rad = ((ring.angle - 90) * Math.PI) / 180;
+          const nx = node.x + Math.cos(rad) * ringRadius;
+          const ny = node.y + Math.sin(rad) * ringRadius;
+          ctx.fillStyle = aligned ? "#5fe39d" : "#ffd27a";
+          ctx.beginPath();
+          ctx.arc(nx, ny, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (
+        gameState.mode === GAME_STATES.PLAYING &&
+        gameState.astrolabe.nearNode &&
+        !gameState.astrolabe.active
+      ) {
+        ctx.fillStyle = "rgba(5, 14, 22, 0.88)";
+        ctx.fillRect(node.x - 74, node.y - node.r - 32, 148, 22);
+        ctx.strokeStyle = "#d9b25f";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(node.x - 74, node.y - node.r - 32, 148, 22);
+        ctx.fillStyle = "#f4e6c8";
+        ctx.font = "bold 12px Trebuchet MS, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("[E] Align Astrolabe", node.x, node.y - node.r - 17);
+        ctx.textAlign = "left";
+      }
       ctx.restore();
     }
 
-    // Placeholder mirror panels
-    for (const mirror of level.mirrorNodes) {
+    // Mirror panels (from live gameState.mirrors)
+    for (const mirror of gameState.mirrors) {
+      const aligned = isMirrorAligned(mirror);
       ctx.save();
       ctx.translate(mirror.x, mirror.y);
       ctx.rotate((mirror.angleDeg * Math.PI) / 180);
-      ctx.fillStyle = "#7fd4e6";
+      ctx.fillStyle = aligned ? "#5fe39d" : "#7fd4e6";
       ctx.fillRect(-mirror.size / 2, -4, mirror.size, 8);
+      ctx.strokeStyle = aligned ? "#b8ffd8" : "#d9b25f";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-mirror.size / 2, -4, mirror.size, 8);
+      ctx.restore();
+
+      ctx.fillStyle = aligned ? "#5fe39d" : "#ffd27a";
+      ctx.font = "11px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${mirror.angleDeg}°/${mirror.targetAngleDeg}°`, mirror.x, mirror.y + 24);
+      ctx.textAlign = "left";
+    }
+
+    // Mirror switches
+    for (const sw of level.mirrorSwitches || []) {
+      const isNear = gameState.nearSwitch && gameState.nearSwitch.id === sw.id;
+      ctx.save();
+      ctx.fillStyle = isNear ? "#ffd27a" : "#9b7e56";
+      ctx.fillRect(sw.x - 8, sw.y - 10, 16, 20);
+      ctx.strokeStyle = "#f2e5c9";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sw.x - 8, sw.y - 10, 16, 20);
+
+      if (isNear && gameState.mode === GAME_STATES.PLAYING && !gameState.astrolabe.active) {
+        ctx.fillStyle = "rgba(5, 14, 22, 0.88)";
+        ctx.fillRect(sw.x - 84, sw.y - 42, 168, 22);
+        ctx.strokeStyle = "#d9b25f";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sw.x - 84, sw.y - 42, 168, 22);
+        ctx.fillStyle = "#f4e6c8";
+        ctx.font = "bold 12px Trebuchet MS, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("[E] Rotate Mirror (+45°)", sw.x, sw.y - 27);
+        ctx.textAlign = "left";
+      }
       ctx.restore();
     }
   }
@@ -462,6 +733,111 @@
     ctx.textAlign = "left";
   }
 
+  function drawAstrolabeModal() {
+    const astro = gameState.astrolabe;
+    const rings = astro.rings;
+    const panelW = 540;
+    const panelH = 310;
+    const panelX = (CANVAS_WIDTH - panelW) / 2;
+    const panelY = (CANVAS_HEIGHT - panelH) / 2 + 12;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 13, 21, 0.92)";
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeStyle = "#d9b25f";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+    ctx.fillStyle = "#f4d48c";
+    ctx.font = "bold 18px Trebuchet MS, sans-serif";
+    ctx.fillText("ASTROLABE STAR-BEARING ALIGNMENT", panelX + 20, panelY + 30);
+
+    // Dial on the left
+    const dialX = panelX + 120;
+    const dialY = panelY + 158;
+    const maxR = 82;
+
+    rings.forEach((ring, idx) => {
+      const r = maxR - idx * 22;
+      const selected = idx === astro.selectedRing;
+      const aligned = isRingAligned(ring);
+
+      // Target bearing tick
+      const targetRad = ((ring.targetAngle - 90) * Math.PI) / 180;
+      ctx.strokeStyle = "rgba(255, 210, 122, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dialX + Math.cos(targetRad) * (r - 8), dialY + Math.sin(targetRad) * (r - 8));
+      ctx.lineTo(dialX + Math.cos(targetRad) * (r + 8), dialY + Math.sin(targetRad) * (r + 8));
+      ctx.stroke();
+
+      // Ring circle
+      ctx.strokeStyle = aligned
+        ? "#5fe39d"
+        : selected
+          ? "#6be0ff"
+          : "#c88d4b";
+      ctx.lineWidth = selected ? 4.5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Current angle marker
+      const curRad = ((ring.angle - 90) * Math.PI) / 180;
+      const mx = dialX + Math.cos(curRad) * r;
+      const my = dialY + Math.sin(curRad) * r;
+      ctx.fillStyle = aligned ? "#5fe39d" : selected ? "#6be0ff" : "#ffd27a";
+      ctx.beginPath();
+      ctx.arc(mx, my, selected ? 6 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Ring readout on the right
+    const listX = panelX + 245;
+    let listY = panelY + 76;
+
+    rings.forEach((ring, idx) => {
+      const selected = idx === astro.selectedRing;
+      const aligned = isRingAligned(ring);
+
+      ctx.fillStyle = selected ? "rgba(107, 224, 255, 0.14)" : "rgba(255, 255, 255, 0.03)";
+      ctx.fillRect(listX, listY - 18, 272, 46);
+      if (selected) {
+        ctx.strokeStyle = "#6be0ff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(listX, listY - 18, 272, 46);
+      }
+
+      ctx.fillStyle = selected ? "#6be0ff" : "#e6dcc6";
+      ctx.font = "bold 14px Trebuchet MS, sans-serif";
+      ctx.fillText(`${selected ? "▶ " : ""}${ring.label}`, listX + 10, listY);
+
+      ctx.fillStyle = aligned ? "#5fe39d" : "#ffd27a";
+      ctx.font = "13px Trebuchet MS, sans-serif";
+      const statusText = aligned ? "Ring aligned" : "Ring needs adjustment";
+      ctx.fillText(
+        `Current: ${ring.angle}°  |  Target: ${ring.targetAngle}°  (${statusText})`,
+        listX + 10,
+        listY + 19
+      );
+
+      listY += 58;
+    });
+
+    ctx.fillStyle = "#b8cad8";
+    ctx.font = "13px Trebuchet MS, sans-serif";
+    ctx.fillText(getAstrolabeFeedback(), panelX + 20, panelY + panelH - 34);
+
+    ctx.fillStyle = "#8fb4cc";
+    ctx.font = "12px Trebuchet MS, sans-serif";
+    ctx.fillText(
+      "W/S or ↑/↓: Select Ring   |   A/D or ←/→: Rotate 15°   |   E: Exit",
+      panelX + 20,
+      panelY + panelH - 14
+    );
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     const level = LEVELS[gameState.levelIndex];
@@ -479,6 +855,10 @@
     drawLevel(level);
     drawPlayer();
     drawHUD(level);
+
+    if (gameState.mode === GAME_STATES.PLAYING && gameState.astrolabe.active) {
+      drawAstrolabeModal();
+    }
 
     if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
       drawOverlay(
