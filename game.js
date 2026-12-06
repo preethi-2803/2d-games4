@@ -583,11 +583,29 @@
 
   function drawBackground() {
     const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-    grad.addColorStop(0, "#0b2233");
+    grad.addColorStop(0, "#0b2436");
     grad.addColorStop(0.55, "#071825");
-    grad.addColorStop(1, "#040d15");
+    grad.addColorStop(1, "#030b12");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    // Subtle underwater light shafts
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const x = 140 + i * 230;
+      const beamGrad = ctx.createLinearGradient(x, 0, x - 90, CANVAS_HEIGHT);
+      beamGrad.addColorStop(0, "rgba(127, 212, 230, 0.07)");
+      beamGrad.addColorStop(1, "rgba(127, 212, 230, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - 35, 0);
+      ctx.lineTo(x + 45, 0);
+      ctx.lineTo(x - 40, CANVAS_HEIGHT);
+      ctx.lineTo(x - 135, CANVAS_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Subtle sunken rigging lines
     ctx.strokeStyle = "rgba(182, 152, 102, 0.14)";
@@ -750,55 +768,89 @@
   }
 
   function drawHUD(level) {
-    ctx.fillStyle = "rgba(5, 14, 22, 0.78)";
-    ctx.fillRect(14, 12, CANVAS_WIDTH - 28, 52);
-    ctx.strokeStyle = "rgba(217, 178, 95, 0.45)";
+    ctx.save();
+    ctx.fillStyle = "rgba(5, 14, 22, 0.84)";
+    ctx.fillRect(14, 10, CANVAS_WIDTH - 28, 62);
+    ctx.strokeStyle = "rgba(217, 178, 95, 0.55)";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(14, 12, CANVAS_WIDTH - 28, 52);
+    ctx.strokeRect(14, 10, CANVAS_WIDTH - 28, 62);
+
+    ctx.fillStyle = "#f4d48c";
+    ctx.font = "bold 13px Trebuchet MS, sans-serif";
+    ctx.fillText("GALLEON ASTROLABE", 28, 28);
 
     ctx.fillStyle = "#f2e5c9";
-    ctx.font = "bold 16px Trebuchet MS, sans-serif";
-    ctx.fillText(level.name, 28, 34);
+    ctx.font = "bold 15px Trebuchet MS, sans-serif";
+    ctx.fillText(level.name, 185, 28);
 
     ctx.fillStyle = "#b8cad8";
     ctx.font = "13px Trebuchet MS, sans-serif";
-    ctx.fillText(`Objective: ${level.objective}`, 28, 54);
+    ctx.fillText(`Objective: ${level.objective}`, 28, 52);
+
+    const rings = gameState.astrolabe.rings;
+    const alignedRings = rings.filter(isRingAligned).length;
+    const mirrors = gameState.mirrors;
+    const alignedMirrors = mirrors.filter(isMirrorAligned).length;
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = alignedRings === rings.length ? "#5fe39d" : "#d2e0ea";
+    ctx.font = "bold 13px Trebuchet MS, sans-serif";
+    ctx.fillText(`Rings: ${alignedRings}/${rings.length}`, CANVAS_WIDTH - 135, 28);
+
+    ctx.fillStyle = alignedMirrors === mirrors.length ? "#5fe39d" : "#d2e0ea";
+    ctx.fillText(`Mirrors: ${alignedMirrors}/${mirrors.length}`, CANVAS_WIDTH - 135, 52);
 
     const seconds = Math.ceil(gameState.dawnRemaining);
     ctx.fillStyle = seconds <= 15 ? "#ff7a6b" : "#ffd27a";
-    ctx.font = "bold 18px Trebuchet MS, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 28, 43);
+    ctx.font = "bold 20px Trebuchet MS, sans-serif";
+    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 28, 45);
     ctx.textAlign = "left";
 
     if (gameState.statusTimer > 0 && gameState.statusMessage) {
-      ctx.fillStyle = "rgba(8, 22, 34, 0.85)";
-      ctx.fillRect(CANVAS_WIDTH / 2 - 210, 74, 420, 28);
+      ctx.fillStyle = "rgba(8, 22, 34, 0.9)";
+      ctx.fillRect(CANVAS_WIDTH / 2 - 230, 78, 460, 28);
+      ctx.strokeStyle = "rgba(217, 178, 95, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(CANVAS_WIDTH / 2 - 230, 78, 460, 28);
       ctx.fillStyle = "#e8d29c";
       ctx.font = "13px Trebuchet MS, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(gameState.statusMessage, CANVAS_WIDTH / 2, 92);
+      ctx.fillText(gameState.statusMessage, CANVAS_WIDTH / 2, 96);
       ctx.textAlign = "left";
     }
+    ctx.restore();
   }
 
-  function drawOverlay(title, subtitle, prompt) {
+  function drawOverlay(title, subtitle, prompt, accentColor = "#f4d48c") {
+    ctx.save();
     ctx.fillStyle = "rgba(3, 10, 16, 0.78)";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+    const boxW = 700;
+    const boxH = 210;
+    const boxX = (CANVAS_WIDTH - boxW) / 2;
+    const boxY = (CANVAS_HEIGHT - boxH) / 2;
+
+    ctx.fillStyle = "rgba(6, 18, 28, 0.94)";
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
     ctx.textAlign = "center";
-    ctx.fillStyle = "#f4d48c";
-    ctx.font = "bold 40px Trebuchet MS, sans-serif";
-    ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 48);
+    ctx.fillStyle = accentColor;
+    ctx.font = "bold 34px Trebuchet MS, sans-serif";
+    ctx.fillText(title, CANVAS_WIDTH / 2, boxY + 66);
 
     ctx.fillStyle = "#d2e0ea";
-    ctx.font = "18px Trebuchet MS, sans-serif";
-    ctx.fillText(subtitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 4);
+    ctx.font = "17px Trebuchet MS, sans-serif";
+    ctx.fillText(subtitle, CANVAS_WIDTH / 2, boxY + 114);
 
     ctx.fillStyle = "#9bc1d9";
-    ctx.font = "15px Trebuchet MS, sans-serif";
-    ctx.fillText(prompt, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 44);
+    ctx.font = "14px Trebuchet MS, sans-serif";
+    ctx.fillText(prompt, CANVAS_WIDTH / 2, boxY + 164);
     ctx.textAlign = "left";
+    ctx.restore();
   }
 
   function drawAstrolabeModal() {
