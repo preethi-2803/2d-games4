@@ -28,7 +28,7 @@
       id: 1,
       name: "Level 1: Sunken Quarterdeck",
       dawnSeconds: 75,
-      objective: "Reach the upper rigging deck and align the astrolabe (E / Click).",
+      objective: "Rotate the mirror switch (E), then align the astrolabe rings before dawn.",
       spawn: { x: 70, y: 420 },
       platforms: [
         { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
@@ -61,16 +61,16 @@
       id: 2,
       name: "Level 2: Gun-Deck Finale",
       dawnSeconds: 90,
-      objective: "Navigate the split decks, rotate mirrors, and triangulate before dawn.",
+      objective: "Align both mirror switches (E), dodge ballast, and triangulate the Zenith Ring.",
       spawn: { x: 56, y: 420 },
       platforms: [
         { x: 0, y: 488, w: 300, h: 52, kind: "hull" },
         { x: 380, y: 488, w: 220, h: 52, kind: "hull" },
         { x: 680, y: 488, w: 280, h: 52, kind: "hull" },
-        { x: 110, y: 375, w: 160, h: 18, kind: "deck" },
+        { x: 110, y: 390, w: 160, h: 18, kind: "deck" },
         { x: 360, y: 310, w: 220, h: 18, kind: "deck" },
         { x: 660, y: 355, w: 180, h: 18, kind: "deck" },
-        { x: 720, y: 215, w: 180, h: 18, kind: "rigging" },
+        { x: 720, y: 255, w: 180, h: 18, kind: "rigging" },
         { x: 420, y: 175, w: 160, h: 18, kind: "rigging" },
         { x: 120, y: 200, w: 160, h: 18, kind: "rigging" }
       ],
@@ -92,13 +92,13 @@
         { id: "m2", x: 805, y: 170, size: 36, angleDeg: 90, targetAngleDeg: 135 }
       ],
       mirrorSwitches: [
-        { id: "s1", x: 185, y: 357, mirrorId: "m1", label: "Port Mirror Switch" },
+        { id: "s1", x: 185, y: 372, mirrorId: "m1", label: "Port Mirror Switch" },
         { id: "s2", x: 750, y: 337, mirrorId: "m2", label: "Aft Mirror Switch" }
       ],
       ballastZones: [
         { x: 385, y: 452, w: 36, h: 36, minX: 385, maxX: 595, speed: 155, dir: 1 },
         { x: 480, y: 274, w: 34, h: 36, minX: 365, maxX: 575, speed: 125, dir: -1 },
-        { x: 730, y: 179, w: 32, h: 36, minX: 725, maxX: 895, speed: 110, dir: 1 }
+        { x: 730, y: 219, w: 32, h: 36, minX: 725, maxX: 895, speed: 110, dir: 1 }
       ]
     }
   ];
