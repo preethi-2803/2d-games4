@@ -126,6 +126,57 @@
   const MIRROR_STEP_DEG = 45;
   const SWITCH_INTERACT_RANGE = 52;
 
+  const audio = {
+    ctx: null,
+    muted: false,
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+    playTone(freq, duration = 0.1, type = "sine", gainVal = 0.08, slideTo = null) {
+      try {
+        const ctxAudio = this.ensure();
+        if (!ctxAudio) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (_err) {
+        // Ignore audio errors if blocked or unsupported
+      }
+    },
+    play(name) {
+      if (this.muted) return;
+      if (name === "jump") this.playTone(240, 0.11, "sine", 0.07, 380);
+      else if (name === "land") this.playTone(130, 0.07, "triangle", 0.06, 85);
+      else if (name === "rotate") this.playTone(420, 0.06, "triangle", 0.05, 480);
+      else if (name === "ringAligned") this.playTone(520, 0.14, "sine", 0.08, 720);
+      else if (name === "mirrorSwitch") this.playTone(340, 0.12, "triangle", 0.07, 510);
+      else if (name === "ballastHit") this.playTone(150, 0.22, "sawtooth", 0.08, 65);
+      else if (name === "levelComplete") this.playTone(440, 0.28, "sine", 0.09, 660);
+      else if (name === "win") this.playTone(523, 0.36, "sine", 0.1, 784);
+      else if (name === "lose") this.playTone(220, 0.35, "sawtooth", 0.08, 110);
+    }
+  };
+
   const gameState = {
     mode: GAME_STATES.MENU,
     levelIndex: 0,
@@ -232,9 +283,13 @@
 
   function bindEvents() {
     window.addEventListener("keydown", (event) => {
+      audio.ensure();
       const code = event.code;
 
-      if (code === "KeyA" || code === "ArrowLeft") {
+      if (code === "KeyM" && !event.repeat) {
+        audio.muted = !audio.muted;
+        setStatus(audio.muted ? "Audio muted (M)" : "Audio unmuted (M)", 1.2);
+      } else if (code === "KeyA" || code === "ArrowLeft") {
         input.left = true;
         if (!event.repeat) {
           input.leftPressed = true;
@@ -292,6 +347,7 @@
     });
 
     canvas.addEventListener("mousedown", (event) => {
+      audio.ensure();
       const rect = canvas.getBoundingClientRect();
       const scaleX = CANVAS_WIDTH / rect.width;
       const scaleY = CANVAS_HEIGHT / rect.height;
@@ -312,6 +368,7 @@
 
   function updatePlayer(dt, level) {
     const p = gameState.player;
+    const wasOnGround = p.onGround;
 
     let moveDir = 0;
     if (input.left) moveDir -= 1;
@@ -325,6 +382,7 @@
     if (input.jumpPressed && p.onGround) {
       p.vy = PHYSICS.jumpVelocity;
       p.onGround = false;
+      audio.play("jump");
     }
 
     p.vy = Math.min(p.vy + PHYSICS.gravity * dt, PHYSICS.maxFallSpeed);
@@ -365,6 +423,10 @@
     if (p.y < 0) {
       p.y = 0;
       p.vy = 0;
+    }
+
+    if (!wasOnGround && p.onGround) {
+      audio.play("land");
     }
 
     // Bottom boundary respawn/fall check
@@ -415,6 +477,7 @@
     const mirror = gameState.mirrors.find((m) => m.id === sw.mirrorId);
     if (!mirror) return;
     mirror.angleDeg = wrapAngle(mirror.angleDeg + MIRROR_STEP_DEG);
+    audio.play("mirrorSwitch");
     const alignedText = isMirrorAligned(mirror) ? "Aligned!" : `Target: ${mirror.targetAngleDeg}°`;
     setStatus(`${sw.label}: Mirror rotated to ${mirror.angleDeg}° (${alignedText})`, 1.8);
   }
@@ -468,14 +531,22 @@
     }
 
     if (rotated) {
+      const selected = rings[astro.selectedRing];
+      if (isRingAligned(selected)) {
+        audio.play("ringAligned");
+      } else {
+        audio.play("rotate");
+      }
       const allAligned = rings.every(isRingAligned);
       if (allAligned && areAllMirrorsAligned()) {
         astro.triangulated = true;
         astro.active = false;
         setStatus("Star bearing successfully triangulated!", 2.5);
         if (gameState.levelIndex + 1 < LEVELS.length) {
+          audio.play("levelComplete");
           gameState.mode = GAME_STATES.LEVEL_COMPLETE;
         } else {
+          audio.play("win");
           gameState.mode = GAME_STATES.WON;
         }
       } else if (allAligned && !areAllMirrorsAligned()) {
@@ -537,6 +608,7 @@
         p.vy = 0;
         p.invulnTimer = 1.2;
         gameState.astrolabe.active = false;
+        audio.play("ballastHit");
         setStatus("Hit by shifting cannon ballast! Returned to deck.", 1.8);
       }
     }
@@ -559,6 +631,7 @@
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
       if (gameState.dawnRemaining <= 0) {
         gameState.astrolabe.active = false;
+        audio.play("lose");
         gameState.mode = GAME_STATES.LOST;
       } else {
         updateBallasts(dt, level);
@@ -803,7 +876,11 @@
     const seconds = Math.ceil(gameState.dawnRemaining);
     ctx.fillStyle = seconds <= 15 ? "#ff7a6b" : "#ffd27a";
     ctx.font = "bold 20px Trebuchet MS, sans-serif";
-    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 28, 45);
+    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 28, 36);
+
+    ctx.fillStyle = audio.muted ? "#8fb4cc" : "#b8cad8";
+    ctx.font = "11px Trebuchet MS, sans-serif";
+    ctx.fillText(`[M] Sound: ${audio.muted ? "OFF" : "ON"}`, CANVAS_WIDTH - 28, 56);
     ctx.textAlign = "left";
 
     if (gameState.statusTimer > 0 && gameState.statusMessage) {
