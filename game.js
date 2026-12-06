@@ -96,7 +96,9 @@
         { id: "s2", x: 750, y: 337, mirrorId: "m2", label: "Aft Mirror Switch" }
       ],
       ballastZones: [
-        { x: 430, y: 448, w: 48, h: 36 }
+        { x: 385, y: 452, w: 36, h: 36, minX: 385, maxX: 595, speed: 155, dir: 1 },
+        { x: 480, y: 274, w: 34, h: 36, minX: 365, maxX: 575, speed: 125, dir: -1 },
+        { x: 730, y: 179, w: 32, h: 36, minX: 725, maxX: 895, speed: 110, dir: 1 }
       ]
     }
   ];
@@ -139,7 +141,8 @@
       triangulated: false
     },
     mirrors: [],
-    nearSwitch: null
+    nearSwitch: null,
+    ballasts: []
   };
 
   function createPlayer(spawn) {
@@ -151,7 +154,8 @@
       vx: 0,
       vy: 0,
       onGround: false,
-      facing: 1
+      facing: 1,
+      invulnTimer: 0
     };
   }
 
@@ -184,6 +188,16 @@
       targetAngleDeg: mirror.targetAngleDeg
     }));
     gameState.nearSwitch = null;
+    gameState.ballasts = (level.ballastZones || []).map((b) => ({
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      minX: b.minX,
+      maxX: b.maxX,
+      speed: b.speed,
+      dir: b.dir
+    }));
     gameState.statusMessage = `${level.name} loaded`;
     gameState.statusTimer = 2.0;
   }
@@ -500,6 +514,34 @@
     }
   }
 
+  function updateBallasts(dt, level) {
+    const p = gameState.player;
+    if (p.invulnTimer > 0) {
+      p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+    }
+
+    for (const b of gameState.ballasts) {
+      b.x += b.speed * b.dir * dt;
+      if (b.x <= b.minX) {
+        b.x = b.minX;
+        b.dir = 1;
+      } else if (b.x + b.w >= b.maxX) {
+        b.x = b.maxX - b.w;
+        b.dir = -1;
+      }
+
+      if (p.invulnTimer <= 0 && rectsOverlap(p, b)) {
+        p.x = level.spawn.x;
+        p.y = level.spawn.y;
+        p.vx = 0;
+        p.vy = 0;
+        p.invulnTimer = 1.2;
+        gameState.astrolabe.active = false;
+        setStatus("Hit by shifting cannon ballast! Returned to deck.", 1.8);
+      }
+    }
+  }
+
   function update(dt) {
     if (input.restartPressed) {
       restartCurrentRun();
@@ -518,10 +560,13 @@
       if (gameState.dawnRemaining <= 0) {
         gameState.astrolabe.active = false;
         gameState.mode = GAME_STATES.LOST;
-      } else if (gameState.astrolabe.active) {
-        updateAstrolabeInteraction();
       } else {
-        updatePlayer(dt, level);
+        updateBallasts(dt, level);
+        if (gameState.astrolabe.active) {
+          updateAstrolabeInteraction();
+        } else {
+          updatePlayer(dt, level);
+        }
       }
     }
 
@@ -665,10 +710,33 @@
       }
       ctx.restore();
     }
+
+    // Moving cannon ballast hazards
+    for (const b of gameState.ballasts) {
+      ctx.save();
+      ctx.fillStyle = "#2b2f36";
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = "#d96b43";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      // Brass/iron band and direction indicator
+      ctx.fillStyle = "#8a5a36";
+      ctx.fillRect(b.x + 3, b.y + b.h / 2 - 3, b.w - 6, 6);
+      ctx.fillStyle = "#ff8559";
+      const arrowX = b.dir > 0 ? b.x + b.w - 8 : b.x + 8;
+      ctx.beginPath();
+      ctx.arc(arrowX, b.y + 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawPlayer() {
     const p = gameState.player;
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 12) % 2 === 0) {
+      return;
+    }
     ctx.fillStyle = "#d99b43";
     ctx.fillRect(p.x, p.y, p.w, p.h);
 
