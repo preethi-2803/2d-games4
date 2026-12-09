@@ -45,14 +45,20 @@ const sandbox = {
 };
 
 // Expose LEVELS from the IIFE for inspection
-const instrumented = source.replace(
-  "const LEVELS = [",
-  "const LEVELS = globalThis.__LEVELS__ = ["
-);
+const instrumented = source
+  .replace(
+    "const LEVELS = [",
+    "const LEVELS = globalThis.__LEVELS__ = ["
+  )
+  .replace(
+    "  bindEvents();",
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+  );
 
 vm.runInNewContext(instrumented, sandbox);
 
 const LEVELS = sandbox.globalThis ? sandbox.globalThis.__LEVELS__ : sandbox.__LEVELS__;
+const api = sandbox.globalThis ? sandbox.globalThis.__TEST_API__ : sandbox.__TEST_API__;
 
 assert(Array.isArray(LEVELS), "LEVELS must be an array");
 assert.strictEqual(LEVELS.length, 10, `Expected 10 levels, got ${LEVELS.length}`);
@@ -118,3 +124,115 @@ for (let i = 0; i < LEVELS.length; i++) {
 }
 
 console.log("\nALL 10 LEVELS VALIDATED SUCCESSFULLY.");
+
+// --- Triangulation Regression Tests ---
+const playedSounds = [];
+const origPlay = api.audio.play.bind(api.audio);
+api.audio.play = (name) => {
+  playedSounds.push(name);
+  origPlay(name);
+};
+
+function setupLevelForTest(levelIndex) {
+  playedSounds.length = 0;
+  api.loadLevel(levelIndex);
+  api.gameState.mode = api.GAME_STATES.PLAYING;
+}
+
+// 1. Rings first, mirrors last (Level 3: index 2)
+setupLevelForTest(2);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+// Align first mirror, leave second mirror one 45° step away
+api.gameState.mirrors[0].angleDeg = api.gameState.mirrors[0].targetAngleDeg;
+api.gameState.mirrors[1].angleDeg = (api.gameState.mirrors[1].targetAngleDeg - 45 + 360) % 360;
+api.activateSwitch(LEVELS[2].mirrorSwitches[1]);
+assert.strictEqual(
+  api.gameState.mode,
+  api.GAME_STATES.LEVEL_COMPLETE,
+  "Rings-first then final mirror switch should transition to LEVEL_COMPLETE"
+);
+assert.strictEqual(
+  playedSounds.filter((s) => s === "levelComplete").length,
+  1,
+  "levelComplete sound should play exactly once"
+);
+console.log("PASS: Triangulation (rings first, mirrors last -> LEVEL_COMPLETE)");
+
+// 2. Mirrors first, rings last (Level 3: index 2)
+setupLevelForTest(2);
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.gameState.astrolabe.rings[0].angle = api.gameState.astrolabe.rings[0].targetAngle;
+api.gameState.astrolabe.rings[1].angle = (api.gameState.astrolabe.rings[1].targetAngle - 15 + 360) % 360;
+api.gameState.astrolabe.active = true;
+api.gameState.astrolabe.selectedRing = 1;
+api.input.rightPressed = true;
+api.updateAstrolabeInteraction();
+api.input.rightPressed = false;
+assert.strictEqual(
+  api.gameState.mode,
+  api.GAME_STATES.LEVEL_COMPLETE,
+  "Mirrors-first then final ring rotation should transition to LEVEL_COMPLETE"
+);
+assert.strictEqual(
+  playedSounds.filter((s) => s === "levelComplete").length,
+  1,
+  "levelComplete sound should play exactly once"
+);
+console.log("PASS: Triangulation (mirrors first, rings last -> LEVEL_COMPLETE)");
+
+// 3. Final campaign victory on Level 10 (index 9) - both orders
+setupLevelForTest(9);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m, idx) => {
+  m.angleDeg = idx < 3 ? m.targetAngleDeg : (m.targetAngleDeg - 45 + 360) % 360;
+});
+api.activateSwitch(LEVELS[9].mirrorSwitches[3]);
+assert.strictEqual(
+  api.gameState.mode,
+  api.GAME_STATES.WON,
+  "Level 10 rings-first then final mirror should transition to WON"
+);
+assert.strictEqual(api.gameState.levelIndex, 9, "Level index must remain 9 (no Level 11)");
+assert.strictEqual(
+  playedSounds.filter((s) => s === "win").length,
+  1,
+  "win sound should play exactly once"
+);
+
+setupLevelForTest(9);
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.gameState.astrolabe.rings.forEach((r, idx) => {
+  r.angle = idx < 3 ? r.targetAngle : (r.targetAngle - 15 + 360) % 360;
+});
+api.gameState.astrolabe.active = true;
+api.gameState.astrolabe.selectedRing = 3;
+api.input.rightPressed = true;
+api.updateAstrolabeInteraction();
+api.input.rightPressed = false;
+assert.strictEqual(
+  api.gameState.mode,
+  api.GAME_STATES.WON,
+  "Level 10 mirrors-first then final ring should transition to WON"
+);
+assert.strictEqual(api.gameState.levelIndex, 9, "Level index must remain 9 (no Level 11)");
+console.log("PASS: Level 10 final victory in both orders -> WON");
+
+// 4. Duplicate completion protection
+const secondTrigger = api.checkTriangulationComplete();
+assert.strictEqual(secondTrigger, false, "Duplicate checkTriangulationComplete() must return false");
+assert.strictEqual(
+  playedSounds.filter((s) => s === "win").length,
+  1,
+  "Duplicate completion check must not replay win sound"
+);
+console.log("PASS: Duplicate completion protection");
+
+console.log("\nALL TRIANGULATION REGRESSION TESTS PASSED.");
