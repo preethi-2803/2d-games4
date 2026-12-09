@@ -547,6 +547,9 @@
       else if (name === "levelComplete") this.playTone(440, 0.28, "sine", 0.09, 660);
       else if (name === "win") this.playTone(523, 0.36, "sine", 0.1, 784);
       else if (name === "lose") this.playTone(220, 0.35, "sawtooth", 0.08, 110);
+      else if (name === "pause") this.playTone(300, 0.08, "sine", 0.05, 220);
+      else if (name === "resume") this.playTone(260, 0.08, "sine", 0.05, 360);
+      else if (name === "uiSelect") this.playTone(460, 0.07, "triangle", 0.05, 580);
     }
   };
 
@@ -693,6 +696,7 @@
     loadLevel(index);
     gameState.showLevelSelect = false;
     gameState.mode = GAME_STATES.PLAYING;
+    audio.play("uiSelect");
     return true;
   }
 
@@ -706,8 +710,10 @@
   function togglePause() {
     if (gameState.mode === GAME_STATES.PLAYING) {
       gameState.mode = GAME_STATES.PAUSED;
+      audio.play("pause");
     } else if (gameState.mode === GAME_STATES.PAUSED) {
       gameState.mode = GAME_STATES.PLAYING;
+      audio.play("resume");
     }
   }
 

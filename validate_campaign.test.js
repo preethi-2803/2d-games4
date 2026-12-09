@@ -659,3 +659,28 @@ assert.strictEqual(pt0.y, pausedPtY, "Ambient particles freeze when PAUSED");
 console.log("PASS: Ambient Particles & Rigging Regression Tests");
 
 console.log("\nALL AMBIENT PARTICLE TESTS PASSED.");
+
+// --- Audio Variety & Mute Regression Tests ---
+setupLevelForTest(0);
+api.togglePause();
+assert.strictEqual(playedSounds[playedSounds.length - 1], "pause", "togglePause plays pause sound");
+api.togglePause();
+assert.strictEqual(playedSounds[playedSounds.length - 1], "resume", "togglePause plays resume sound");
+api.gameState.maxUnlockedLevel = 2;
+api.selectLevel(1);
+assert.strictEqual(playedSounds[playedSounds.length - 1], "uiSelect", "selectLevel plays uiSelect sound");
+
+// Mute suppresses playTone
+let toneCalls = 0;
+const origPlayTone = api.audio.playTone.bind(api.audio);
+api.audio.playTone = (...args) => {
+  toneCalls++;
+  origPlayTone(...args);
+};
+api.audio.muted = true;
+origPlay("jump");
+assert.strictEqual(toneCalls, 0, "Muted audio must not call playTone");
+api.audio.muted = false;
+console.log("PASS: Audio Variety & Mute Regression Tests");
+
+console.log("\nALL AUDIO VARIETY TESTS PASSED.");
