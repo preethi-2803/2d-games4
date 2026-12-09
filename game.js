@@ -266,6 +266,94 @@
         { x: 700, y: 262, w: 32, h: 36, minX: 695, maxX: 845, speed: 120, dir: 1 },
         { x: 160, y: 186, w: 32, h: 36, minX: 155, maxX: 305, speed: 115, dir: -1 }
       ]
+    },
+    {
+      id: 7,
+      name: "Level 7: Captain's Cabin",
+      dawnSeconds: 75,
+      objective: "Set both cabin mirrors, cross the central deck, and align 4 rings.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
+        { x: 80, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 730, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 340, y: 318, w: 280, h: 18, kind: "deck" },
+        { x: 390, y: 224, w: 180, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 480,
+          y: 174,
+          r: 26,
+          label: "Cabin Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 0, targetAngle: 90 },
+            { label: "Upper Ring", initialAngle: 45, targetAngle: 180 },
+            { label: "Lower Ring", initialAngle: 135, targetAngle: 270 },
+            { label: "Inner Ring", initialAngle: 315, targetAngle: 45 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 180, y: 260, size: 36, angleDeg: 90, targetAngleDeg: 225 },
+        { id: "m2", x: 780, y: 260, size: 36, angleDeg: 180, targetAngleDeg: 315 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 145, y: 378, mirrorId: "m1", label: "Port Cabin Switch" },
+        { id: "s2", x: 805, y: 378, mirrorId: "m2", label: "Starboard Cabin Switch" }
+      ],
+      ballastZones: [
+        { x: 300, y: 452, w: 36, h: 36, minX: 240, maxX: 720, speed: 165, dir: 1 },
+        { x: 350, y: 282, w: 34, h: 36, minX: 345, maxX: 615, speed: 145, dir: -1 },
+        { x: 400, y: 188, w: 32, h: 36, minX: 395, maxX: 565, speed: 115, dir: 1 }
+      ]
+    },
+    {
+      id: 8,
+      name: "Level 8: Forecastle Breach",
+      dawnSeconds: 75,
+      objective: "Navigate the breached hull, set 3 mirrors, and align 4 rings.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 260, h: 52, kind: "hull" },
+        { x: 350, y: 488, w: 240, h: 52, kind: "hull" },
+        { x: 680, y: 488, w: 280, h: 52, kind: "hull" },
+        { x: 90, y: 394, w: 140, h: 18, kind: "deck" },
+        { x: 370, y: 320, w: 200, h: 18, kind: "deck" },
+        { x: 690, y: 394, w: 160, h: 18, kind: "deck" },
+        { x: 680, y: 242, w: 170, h: 18, kind: "rigging" },
+        { x: 390, y: 174, w: 170, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 475,
+          y: 124,
+          r: 26,
+          label: "Forecastle Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 30, targetAngle: 120 },
+            { label: "Upper Ring", initialAngle: 120, targetAngle: 255 },
+            { label: "Lower Ring", initialAngle: 270, targetAngle: 30 },
+            { label: "Inner Ring", initialAngle: 180, targetAngle: 345 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 160, y: 300, size: 36, angleDeg: 0, targetAngleDeg: 90 },
+        { id: "m2", x: 470, y: 235, size: 36, angleDeg: 90, targetAngleDeg: 225 },
+        { id: "m3", x: 765, y: 170, size: 36, angleDeg: 180, targetAngleDeg: 315 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 150, y: 376, mirrorId: "m1", label: "Lower Breach Switch" },
+        { id: "s2", x: 470, y: 302, mirrorId: "m2", label: "Mid Breach Switch" },
+        { id: "s3", x: 765, y: 224, mirrorId: "m3", label: "Upper Breach Switch" }
+      ],
+      ballastZones: [
+        { x: 360, y: 452, w: 36, h: 36, minX: 355, maxX: 585, speed: 175, dir: 1 },
+        { x: 700, y: 452, w: 36, h: 36, minX: 685, maxX: 945, speed: 160, dir: -1 },
+        { x: 380, y: 284, w: 34, h: 36, minX: 375, maxX: 565, speed: 140, dir: 1 },
+        { x: 690, y: 206, w: 32, h: 36, minX: 685, maxX: 845, speed: 125, dir: -1 }
+      ]
     }
   ];
 
@@ -1157,34 +1245,37 @@
 
     // Ring readout on the right
     const listX = panelX + 245;
-    let listY = panelY + 76;
+    const compact = rings.length >= 4;
+    let listY = panelY + (compact ? 64 : 76);
+    const rowH = compact ? 38 : 46;
+    const rowStep = compact ? 46 : 58;
 
     rings.forEach((ring, idx) => {
       const selected = idx === astro.selectedRing;
       const aligned = isRingAligned(ring);
 
       ctx.fillStyle = selected ? "rgba(107, 224, 255, 0.14)" : "rgba(255, 255, 255, 0.03)";
-      ctx.fillRect(listX, listY - 18, 272, 46);
+      ctx.fillRect(listX, listY - 16, 272, rowH);
       if (selected) {
         ctx.strokeStyle = "#6be0ff";
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(listX, listY - 18, 272, 46);
+        ctx.strokeRect(listX, listY - 16, 272, rowH);
       }
 
       ctx.fillStyle = selected ? "#6be0ff" : "#e6dcc6";
-      ctx.font = "bold 14px Trebuchet MS, sans-serif";
+      ctx.font = compact ? "bold 13px Trebuchet MS, sans-serif" : "bold 14px Trebuchet MS, sans-serif";
       ctx.fillText(`${selected ? "▶ " : ""}${ring.label}`, listX + 10, listY);
 
       ctx.fillStyle = aligned ? "#5fe39d" : "#ffd27a";
-      ctx.font = "13px Trebuchet MS, sans-serif";
+      ctx.font = compact ? "12px Trebuchet MS, sans-serif" : "13px Trebuchet MS, sans-serif";
       const statusText = aligned ? "Ring aligned" : "Ring needs adjustment";
       ctx.fillText(
         `Current: ${ring.angle}°  |  Target: ${ring.targetAngle}°  (${statusText})`,
         listX + 10,
-        listY + 19
+        listY + (compact ? 16 : 19)
       );
 
-      listY += 58;
+      listY += rowStep;
     });
 
     ctx.fillStyle = "#b8cad8";
