@@ -568,8 +568,36 @@
     nearSwitch: null,
     ballasts: [],
     maxUnlockedLevel: loadMaxUnlockedLevel(),
-    showLevelSelect: false
+    showLevelSelect: false,
+    ambientTime: 0,
+    ambientParticles: createAmbientParticles()
   };
+
+  function createAmbientParticles() {
+    const list = [];
+    for (let i = 0; i < 22; i++) {
+      list.push({
+        x: (i * 137 + 41) % CANVAS_WIDTH,
+        y: (i * 89 + 23) % CANVAS_HEIGHT,
+        r: 1.2 + (i % 3) * 0.7,
+        speedY: 8 + (i % 4) * 4,
+        speedX: ((i % 2 === 0 ? 1 : -1) * (3 + (i % 3) * 2)),
+        alpha: 0.14 + (i % 4) * 0.04
+      });
+    }
+    return list;
+  }
+
+  function updateAmbientEffects(dt) {
+    gameState.ambientTime += dt;
+    for (const pt of gameState.ambientParticles) {
+      pt.y -= pt.speedY * dt;
+      pt.x += pt.speedX * dt;
+      if (pt.y < -4) pt.y = CANVAS_HEIGHT + 4;
+      if (pt.x < -4) pt.x = CANVAS_WIDTH + 4;
+      if (pt.x > CANVAS_WIDTH + 4) pt.x = -4;
+    }
+  }
 
   function createPlayer(spawn) {
     return {
@@ -1218,6 +1246,7 @@
     }
 
     if (gameState.mode === GAME_STATES.PLAYING) {
+      updateAmbientEffects(dt);
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
       if (gameState.dawnRemaining <= 0) {
         gameState.astrolabe.active = false;
@@ -1272,15 +1301,26 @@
     }
     ctx.restore();
 
-    // Subtle sunken rigging lines
+    // Subtle sunken rigging lines with gentle sway
     ctx.strokeStyle = "rgba(182, 152, 102, 0.14)";
     ctx.lineWidth = 1.5;
     for (let x = 120; x < CANVAS_WIDTH; x += 220) {
+      const sway = Math.sin(gameState.ambientTime * 0.9 + x * 0.01) * 4;
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x - 45, CANVAS_HEIGHT);
+      ctx.lineTo(x - 45 + sway, CANVAS_HEIGHT);
       ctx.stroke();
     }
+
+    // Subtle floating underwater dust motes
+    ctx.save();
+    for (const pt of gameState.ambientParticles) {
+      ctx.fillStyle = `rgba(195, 230, 240, ${pt.alpha})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawStarlightBeams(level) {

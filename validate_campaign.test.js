@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -637,3 +637,25 @@ assert.strictEqual(api.getPlayerAnimState(p), "land", "Recently landed player is
 console.log("PASS: Player Animation State Regression Tests");
 
 console.log("\nALL PLAYER ANIMATION TESTS PASSED.");
+
+// --- Ambient Particles & Rigging Regression Tests ---
+assert.strictEqual(api.gameState.ambientParticles.length, 22, "Deterministic 22 ambient particles");
+setupLevelForTest(0);
+const pt0 = api.gameState.ambientParticles[0];
+const startPtY = pt0.y;
+const startAmbTime = api.gameState.ambientTime;
+api.update(0.05);
+assert(api.gameState.ambientTime > startAmbTime, "ambientTime advances while PLAYING");
+assert.notStrictEqual(pt0.y, startPtY, "Ambient particle moves while PLAYING");
+assert(pt0.x >= -4 && pt0.x <= 964 && pt0.y >= -4 && pt0.y <= 544, "Particle stays within bounds");
+
+// Freeze when PAUSED
+api.gameState.mode = api.GAME_STATES.PAUSED;
+const pausedPtY = pt0.y;
+const pausedAmbTime = api.gameState.ambientTime;
+api.update(0.05);
+assert.strictEqual(api.gameState.ambientTime, pausedAmbTime, "ambientTime freezes when PAUSED");
+assert.strictEqual(pt0.y, pausedPtY, "Ambient particles freeze when PAUSED");
+console.log("PASS: Ambient Particles & Rigging Regression Tests");
+
+console.log("\nALL AMBIENT PARTICLE TESTS PASSED.");
