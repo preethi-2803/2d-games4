@@ -733,3 +733,62 @@ assert(api.gameState.stats.bestTime !== null, "bestTime updates on Level 10 comp
 console.log("PASS: Campaign Run Statistics & Results Regression Tests");
 
 console.log("\nALL CAMPAIGN STATS TESTS PASSED.");
+
+// --- Replay Statistics Isolation Regression Tests ---
+api.restartCampaign();
+assert.strictEqual(api.gameState.stats.isReplay, false, "Fresh campaign has isReplay = false");
+api.update(0.05);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+const origL1Record = { ...api.gameState.stats.perLevel[0] };
+const origTotalTime = api.gameState.stats.totalTime;
+const origCompleted = api.gameState.stats.levelsCompleted;
+
+// Unlock all 10 levels and select Level 10 as a replay
+api.gameState.maxUnlockedLevel = 10;
+api.gameState.stats.bestTime = 120;
+assert.strictEqual(api.selectLevel(9), true, "Selecting Level 10 succeeds");
+assert.strictEqual(api.gameState.stats.isReplay, true, "selectLevel sets isReplay = true");
+
+// Replay time and deaths must not alter genuine campaign totals
+api.update(0.05);
+api.gameState.player.x = api.gameState.ballasts[0].x;
+api.gameState.player.y = api.gameState.ballasts[0].y;
+api.updateBallasts(0.01, LEVELS[9]);
+assert.strictEqual(api.gameState.stats.totalTime, origTotalTime, "Replay time does not alter totalTime");
+assert.strictEqual(api.gameState.stats.totalDeaths, 0, "Replay deaths do not alter totalDeaths");
+
+// Completing replayed Level 10 must not increment levelsCompleted or overwrite bestTime
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.stats.levelsCompleted, origCompleted, "Replay does not increment levelsCompleted");
+assert.strictEqual(api.gameState.stats.bestTime, 120, "Replay Level 10 does not overwrite bestTime");
+
+// Replaying Level 1 must not overwrite perLevel[0]
+api.selectLevel(0);
+api.update(0.05);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.stats.perLevel[0].time, origL1Record.time, "Replay does not overwrite perLevel[0]");
+
+// Starting a fresh campaign after replay resets isReplay to false
+api.restartCampaign();
+assert.strictEqual(api.gameState.stats.isReplay, false, "restartCampaign resets isReplay to false");
+console.log("PASS: Replay Statistics Isolation Regression Tests");
+
+console.log("\nALL REPLAY ISOLATION TESTS PASSED.");

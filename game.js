@@ -508,7 +508,8 @@
       levelDeaths: 0,
       levelsCompleted: 0,
       perLevel: {},
-      bestTime: loadBestCampaignTime()
+      bestTime: loadBestCampaignTime(),
+      isReplay: false
     };
   }
 
@@ -730,6 +731,7 @@
       return false;
     }
     loadLevel(index);
+    gameState.stats.isReplay = true;
     gameState.showLevelSelect = false;
     gameState.mode = GAME_STATES.PLAYING;
     audio.play("uiSelect");
@@ -951,7 +953,9 @@
       p.y = level.spawn.y;
       p.vx = 0;
       p.vy = 0;
-      gameState.stats.totalDeaths += 1;
+      if (!gameState.stats.isReplay) {
+        gameState.stats.totalDeaths += 1;
+      }
       gameState.stats.levelDeaths += 1;
       setStatus("Fell below the hull — returned to deck.", 1.8);
     }
@@ -1026,11 +1030,13 @@
     }
     astro.triangulated = true;
     astro.active = false;
-    gameState.stats.perLevel[gameState.levelIndex] = {
-      time: gameState.stats.levelTime,
-      deaths: gameState.stats.levelDeaths
-    };
-    gameState.stats.levelsCompleted += 1;
+    if (!gameState.stats.isReplay) {
+      gameState.stats.perLevel[gameState.levelIndex] = {
+        time: gameState.stats.levelTime,
+        deaths: gameState.stats.levelDeaths
+      };
+      gameState.stats.levelsCompleted += 1;
+    }
     setStatus("Star bearing successfully triangulated!", 2.5);
     if (gameState.levelIndex + 1 < LEVELS.length) {
       const nextUnlock = gameState.levelIndex + 2;
@@ -1043,7 +1049,10 @@
     } else {
       gameState.maxUnlockedLevel = LEVELS.length;
       saveMaxUnlockedLevel(LEVELS.length);
-      if (gameState.stats.bestTime === null || gameState.stats.totalTime < gameState.stats.bestTime) {
+      if (
+        !gameState.stats.isReplay &&
+        (gameState.stats.bestTime === null || gameState.stats.totalTime < gameState.stats.bestTime)
+      ) {
         gameState.stats.bestTime = gameState.stats.totalTime;
         saveBestCampaignTime(gameState.stats.bestTime);
       }
@@ -1254,7 +1263,9 @@
         p.vy = 0;
         p.invulnTimer = 1.2;
         gameState.astrolabe.active = false;
-        gameState.stats.totalDeaths += 1;
+        if (!gameState.stats.isReplay) {
+          gameState.stats.totalDeaths += 1;
+        }
         gameState.stats.levelDeaths += 1;
         audio.play("ballastHit");
         setStatus("Hit by shifting cannon ballast! Returned to deck.", 1.8);
@@ -1303,7 +1314,9 @@
 
     if (gameState.mode === GAME_STATES.PLAYING) {
       updateAmbientEffects(dt);
-      gameState.stats.totalTime += dt;
+      if (!gameState.stats.isReplay) {
+        gameState.stats.totalTime += dt;
+      }
       gameState.stats.levelTime += dt;
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
       if (gameState.dawnRemaining <= 0) {
