@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, togglePause, restartCurrentRun, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -453,3 +453,43 @@ for (const nonPlay of [
 console.log("PASS: Pause System Regression Tests");
 
 console.log("\nALL PAUSE SYSTEM TESTS PASSED.");
+
+// --- Full Campaign Restart Regression Tests ---
+setupLevelForTest(9); // Level 10
+api.gameState.mode = api.GAME_STATES.WON;
+api.gameState.player.x = 600;
+api.gameState.player.invulnTimer = 0.8;
+api.gameState.dawnRemaining = 5;
+api.gameState.astrolabe.triangulated = true;
+api.gameState.statusMessage = "Victory!";
+api.gameState.statusTimer = 2.0;
+
+// Shift+R (campaignRestartPressed) from WON -> Level 1 PLAYING
+api.input.campaignRestartPressed = true;
+api.update(0);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Shift+R from WON enters PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 0, "Shift+R resets to Level 1 (index 0)");
+assert.strictEqual(api.gameState.player.x, LEVELS[0].spawn.x, "Player x resets to Level 1 spawn");
+assert.strictEqual(api.gameState.player.invulnTimer, 0, "invulnTimer resets to 0");
+assert.strictEqual(api.gameState.dawnRemaining, LEVELS[0].dawnSeconds, "Dawn resets to Level 1");
+assert.strictEqual(api.gameState.astrolabe.triangulated, false, "triangulated flag clears");
+assert.strictEqual(api.gameState.statusMessage, "", "statusMessage clears");
+assert.strictEqual(api.gameState.statusTimer, 0, "statusTimer clears");
+
+// Shift+R from PAUSED on Level 5 -> Level 1 PLAYING
+setupLevelForTest(4);
+api.gameState.mode = api.GAME_STATES.PAUSED;
+api.input.campaignRestartPressed = true;
+api.update(0.01);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Shift+R from PAUSED enters PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 0, "Shift+R from PAUSED resets to Level 1");
+
+// Enter on WON -> fresh campaign from Level 1
+setupLevelForTest(9);
+api.gameState.mode = api.GAME_STATES.WON;
+api.restartCampaign();
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Enter on WON starts PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 0, "Enter on WON starts at Level 1");
+console.log("PASS: Full Campaign Restart Regression Tests");
+
+console.log("\nALL FULL CAMPAIGN RESTART TESTS PASSED.");

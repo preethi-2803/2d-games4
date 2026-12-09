@@ -467,6 +467,7 @@
     interactPressed: false,
     pausePressed: false,
     restartPressed: false,
+    campaignRestartPressed: false,
     mouse: {
       x: 0,
       y: 0,
@@ -621,6 +622,13 @@
     gameState.mode = GAME_STATES.PLAYING;
   }
 
+  function restartCampaign() {
+    loadLevel(0);
+    gameState.statusMessage = "";
+    gameState.statusTimer = 0;
+    gameState.mode = GAME_STATES.PLAYING;
+  }
+
   function togglePause() {
     if (gameState.mode === GAME_STATES.PLAYING) {
       gameState.mode = GAME_STATES.PAUSED;
@@ -684,13 +692,19 @@
         }
       } else if (code === "KeyR") {
         if (!event.repeat) {
-          input.restartPressed = true;
+          if (event.shiftKey) {
+            input.campaignRestartPressed = true;
+          } else {
+            input.restartPressed = true;
+          }
         }
       } else if (code === "Enter") {
         if (gameState.mode === GAME_STATES.MENU) {
           startGame();
         } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
           advanceLevel();
+        } else if (gameState.mode === GAME_STATES.WON) {
+          restartCampaign();
         }
       }
     });
@@ -1015,7 +1029,9 @@
       input.mouse.clicked = false;
     }
 
-    if (input.restartPressed) {
+    if (input.campaignRestartPressed) {
+      restartCampaign();
+    } else if (input.restartPressed) {
       restartCurrentRun();
     }
 
@@ -1054,6 +1070,7 @@
     input.interactPressed = false;
     input.pausePressed = false;
     input.restartPressed = false;
+    input.campaignRestartPressed = false;
     input.mouse.clicked = false;
   }
 
@@ -1522,7 +1539,7 @@
       drawOverlay(
         "ZENITH TRIANGULATED — VOYAGE COMPLETE",
         "All 10 galleon decks aligned before dawn broke!",
-        "Press R to replay the final deck.",
+        "Enter: New Campaign   |   R: Replay Final Deck   |   Shift+R: Restart Campaign",
         "#ffd27a",
         true
       );
