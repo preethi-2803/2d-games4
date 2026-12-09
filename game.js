@@ -100,6 +100,84 @@
         { x: 480, y: 274, w: 34, h: 36, minX: 365, maxX: 575, speed: 125, dir: -1 },
         { x: 730, y: 219, w: 32, h: 36, minX: 725, maxX: 895, speed: 110, dir: 1 }
       ]
+    },
+    {
+      id: 3,
+      name: "Level 3: Bilge Pumpway",
+      dawnSeconds: 80,
+      objective: "Align both bilge mirrors (E), time the beam ballast, and triangulate.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
+        { x: 70, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 740, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 260, y: 310, w: 420, h: 20, kind: "hull" },
+        { x: 390, y: 220, w: 180, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 480,
+          y: 170,
+          r: 26,
+          label: "Bilge Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 45, targetAngle: 180 },
+            { label: "Inner Ring", initialAngle: 90, targetAngle: 270 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 190, y: 215, size: 36, angleDeg: 0, targetAngleDeg: 45 },
+        { id: "m2", x: 770, y: 215, size: 36, angleDeg: 90, targetAngleDeg: 225 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 145, y: 378, mirrorId: "m1", label: "Port Bilge Switch" },
+        { id: "s2", x: 815, y: 378, mirrorId: "m2", label: "Starboard Bilge Switch" }
+      ],
+      ballastZones: [
+        { x: 300, y: 452, w: 36, h: 36, minX: 240, maxX: 700, speed: 150, dir: 1 },
+        { x: 560, y: 274, w: 34, h: 36, minX: 270, maxX: 670, speed: 130, dir: -1 }
+      ]
+    },
+    {
+      id: 4,
+      name: "Level 4: Powder Magazine",
+      dawnSeconds: 85,
+      objective: "Climb the zig-zag magazine decks, set both mirrors, and align 3 rings.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
+        { x: 80, y: 398, w: 150, h: 18, kind: "deck" },
+        { x: 310, y: 320, w: 180, h: 18, kind: "deck" },
+        { x: 570, y: 245, w: 170, h: 18, kind: "deck" },
+        { x: 340, y: 165, w: 170, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 425,
+          y: 115,
+          r: 26,
+          label: "Magazine Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 0, targetAngle: 60 },
+            { label: "Middle Ring", initialAngle: 45, targetAngle: 150 },
+            { label: "Inner Ring", initialAngle: 180, targetAngle: 300 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 165, y: 250, size: 36, angleDeg: 45, targetAngleDeg: 135 },
+        { id: "m2", x: 760, y: 175, size: 36, angleDeg: 180, targetAngleDeg: 315 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 130, y: 380, mirrorId: "m1", label: "Lower Magazine Switch" },
+        { id: "s2", x: 685, y: 227, mirrorId: "m2", label: "Upper Magazine Switch" }
+      ],
+      ballastZones: [
+        { x: 360, y: 452, w: 36, h: 36, minX: 250, maxX: 760, speed: 165, dir: 1 },
+        { x: 320, y: 284, w: 34, h: 36, minX: 315, maxX: 485, speed: 115, dir: -1 },
+        { x: 580, y: 209, w: 32, h: 36, minX: 575, maxX: 735, speed: 105, dir: 1 }
+      ]
     }
   ];
 
