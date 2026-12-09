@@ -178,6 +178,94 @@
         { x: 320, y: 284, w: 34, h: 36, minX: 315, maxX: 485, speed: 115, dir: -1 },
         { x: 580, y: 209, w: 32, h: 36, minX: 575, maxX: 735, speed: 105, dir: 1 }
       ]
+    },
+    {
+      id: 5,
+      name: "Level 5: Crow's Nest Rigging",
+      dawnSeconds: 85,
+      objective: "Scale the high rigging, set all 3 mirrors, and align the Crow's Nest Ring.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
+        { x: 60, y: 396, w: 140, h: 18, kind: "deck" },
+        { x: 270, y: 312, w: 140, h: 18, kind: "rigging" },
+        { x: 490, y: 228, w: 150, h: 18, kind: "rigging" },
+        { x: 720, y: 168, w: 160, h: 18, kind: "rigging" },
+        { x: 430, y: 140, w: 140, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 500,
+          y: 92,
+          r: 26,
+          label: "Crow's Nest Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 0, targetAngle: 45 },
+            { label: "Middle Ring", initialAngle: 90, targetAngle: 210 },
+            { label: "Inner Ring", initialAngle: 180, targetAngle: 330 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 180, y: 240, size: 36, angleDeg: 0, targetAngleDeg: 90 },
+        { id: "m2", x: 565, y: 165, size: 36, angleDeg: 45, targetAngleDeg: 180 },
+        { id: "m3", x: 800, y: 110, size: 36, angleDeg: 135, targetAngleDeg: 270 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 120, y: 378, mirrorId: "m1", label: "Lower Rigging Switch" },
+        { id: "s2", x: 565, y: 210, mirrorId: "m2", label: "Mid Rigging Switch" },
+        { id: "s3", x: 800, y: 150, mirrorId: "m3", label: "Crow's Nest Switch" }
+      ],
+      ballastZones: [
+        { x: 300, y: 452, w: 36, h: 36, minX: 220, maxX: 820, speed: 145, dir: 1 },
+        { x: 500, y: 192, w: 32, h: 36, minX: 495, maxX: 635, speed: 120, dir: -1 }
+      ]
+    },
+    {
+      id: 6,
+      name: "Level 6: Starboard Broadside",
+      dawnSeconds: 80,
+      objective: "Cross the split broadside decks, set 3 mirrors, and align 3 rings.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 320, h: 52, kind: "hull" },
+        { x: 410, y: 488, w: 550, h: 52, kind: "hull" },
+        { x: 100, y: 394, w: 160, h: 18, kind: "deck" },
+        { x: 360, y: 316, w: 220, h: 18, kind: "deck" },
+        { x: 670, y: 394, w: 180, h: 18, kind: "deck" },
+        { x: 690, y: 298, w: 160, h: 18, kind: "rigging" },
+        { x: 150, y: 222, w: 160, h: 18, kind: "rigging" },
+        { x: 400, y: 175, w: 170, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 485,
+          y: 125,
+          r: 26,
+          label: "Broadside Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 30, targetAngle: 105 },
+            { label: "Middle Ring", initialAngle: 120, targetAngle: 240 },
+            { label: "Inner Ring", initialAngle: 270, targetAngle: 15 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 180, y: 315, size: 36, angleDeg: 0, targetAngleDeg: 45 },
+        { id: "m2", x: 760, y: 230, size: 36, angleDeg: 90, targetAngleDeg: 135 },
+        { id: "m3", x: 230, y: 150, size: 36, angleDeg: 180, targetAngleDeg: 315 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 170, y: 376, mirrorId: "m1", label: "Port Broadside Switch" },
+        { id: "s2", x: 760, y: 376, mirrorId: "m2", label: "Starboard Broadside Switch" },
+        { id: "s3", x: 220, y: 204, mirrorId: "m3", label: "Upper Broadside Switch" }
+      ],
+      ballastZones: [
+        { x: 440, y: 452, w: 36, h: 36, minX: 415, maxX: 930, speed: 205, dir: 1 },
+        { x: 370, y: 280, w: 34, h: 36, minX: 365, maxX: 575, speed: 135, dir: -1 },
+        { x: 700, y: 262, w: 32, h: 36, minX: 695, maxX: 845, speed: 120, dir: 1 },
+        { x: 160, y: 186, w: 32, h: 36, minX: 155, maxX: 305, speed: 115, dir: -1 }
+      ]
     }
   ];
 
