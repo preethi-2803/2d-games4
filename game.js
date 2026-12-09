@@ -992,9 +992,27 @@
     }
   }
 
+  const PAUSE_BUTTONS = {
+    resume: { x: 265, y: 318, w: 185, h: 38, label: "Resume (P / Esc)" },
+    restart: { x: 475, y: 318, w: 220, h: 38, label: "Restart Current Level (R)" }
+  };
+
+  function pointInRect(px, py, rect) {
+    return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+  }
+
   function update(dt) {
     if (input.pausePressed) {
       togglePause();
+    }
+
+    if (gameState.mode === GAME_STATES.PAUSED && input.mouse.clicked) {
+      if (pointInRect(input.mouse.x, input.mouse.y, PAUSE_BUTTONS.resume)) {
+        togglePause();
+      } else if (pointInRect(input.mouse.x, input.mouse.y, PAUSE_BUTTONS.restart)) {
+        restartCurrentRun();
+      }
+      input.mouse.clicked = false;
     }
 
     if (input.restartPressed) {
@@ -1476,9 +1494,23 @@
       drawOverlay(
         "PAUSED",
         `${level.name} — Navigation Halted.`,
-        "P / Escape: Resume   |   R: Restart Current Level   |   M: Sound",
+        "M: Toggle Sound",
         "#d4af63"
       );
+      for (const btn of [PAUSE_BUTTONS.resume, PAUSE_BUTTONS.restart]) {
+        const hovered = pointInRect(input.mouse.x, input.mouse.y, btn);
+        ctx.save();
+        ctx.fillStyle = hovered ? "rgba(212, 175, 99, 0.25)" : "rgba(9, 28, 42, 0.95)";
+        ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+        ctx.strokeStyle = hovered ? "#ffd27a" : "#d4af63";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+        ctx.fillStyle = "#f2e5c9";
+        ctx.font = "bold 13px Trebuchet MS, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + 24);
+        ctx.restore();
+      }
     } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
       drawOverlay(
         "DECK ALIGNED",
