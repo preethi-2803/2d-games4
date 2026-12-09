@@ -885,6 +885,31 @@
     return gameState.mirrors.every(isMirrorAligned);
   }
 
+  function getStarlightBeamState(level) {
+    const mirrors = gameState.mirrors;
+    const astroNode = level && level.astrolabeNodes ? level.astrolabeNodes[0] : null;
+    const segments = [];
+    if (mirrors.length === 0) {
+      return { segments, complete: false, triangulated: gameState.astrolabe.triangulated };
+    }
+
+    for (let i = 0; i < mirrors.length; i++) {
+      if (!isMirrorAligned(mirrors[i])) {
+        break;
+      }
+      const from = i === 0 ? { x: mirrors[0].x, y: 0 } : { x: mirrors[i - 1].x, y: mirrors[i - 1].y };
+      segments.push({ from, to: { x: mirrors[i].x, y: mirrors[i].y } });
+    }
+
+    const complete = segments.length === mirrors.length && areAllMirrorsAligned();
+    if (complete && astroNode) {
+      const last = mirrors[mirrors.length - 1];
+      segments.push({ from: { x: last.x, y: last.y }, to: { x: astroNode.x, y: astroNode.y } });
+    }
+
+    return { segments, complete, triangulated: gameState.astrolabe.triangulated };
+  }
+
   function findNearestSwitch(level) {
     const switches = level.mirrorSwitches || [];
     const p = gameState.player;
@@ -1238,7 +1263,42 @@
     }
   }
 
+  function drawStarlightBeams(level) {
+    const beam = getStarlightBeamState(level);
+    if (beam.segments.length === 0) return;
+
+    const t = gameState.mode === GAME_STATES.PAUSED ? 0 : (performance.now() * 0.0008) % 1;
+    ctx.save();
+    for (const seg of beam.segments) {
+      ctx.strokeStyle = beam.triangulated
+        ? "rgba(255, 224, 140, 0.55)"
+        : "rgba(127, 212, 230, 0.35)";
+      ctx.lineWidth = beam.triangulated ? 7 : 5;
+      ctx.beginPath();
+      ctx.moveTo(seg.from.x, seg.from.y);
+      ctx.lineTo(seg.to.x, seg.to.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = beam.triangulated ? "#fff6d6" : "rgba(235, 248, 255, 0.85)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(seg.from.x, seg.from.y);
+      ctx.lineTo(seg.to.x, seg.to.y);
+      ctx.stroke();
+
+      // Travelling starlight mote
+      const mx = seg.from.x + (seg.to.x - seg.from.x) * t;
+      const my = seg.from.y + (seg.to.y - seg.from.y) * t;
+      ctx.fillStyle = "#fff8dc";
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawLevel(level) {
+    drawStarlightBeams(level);
     for (const plat of level.platforms) {
       if (plat.kind === "hull") {
         ctx.fillStyle = "#3f2b1d";

@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -583,3 +583,32 @@ assert.strictEqual(
 console.log("PASS: Astrolabe Mouse Interaction Regression Tests");
 
 console.log("\nALL ASTROLABE MOUSE TESTS PASSED.");
+
+// --- Celestial Starlight Beam Regression Tests ---
+setupLevelForTest(9); // Level 10 (4 mirrors)
+let beam = api.getStarlightBeamState(LEVELS[9]);
+assert.strictEqual(beam.segments.length, 0, "Misaligned mirrors produce 0 beam segments");
+assert.strictEqual(beam.complete, false, "Beam must not be complete when misaligned");
+
+// Align first 2 mirrors -> 2 segments, not complete
+api.gameState.mirrors[0].angleDeg = api.gameState.mirrors[0].targetAngleDeg;
+api.gameState.mirrors[1].angleDeg = api.gameState.mirrors[1].targetAngleDeg;
+beam = api.getStarlightBeamState(LEVELS[9]);
+assert.strictEqual(beam.segments.length, 2, "2 aligned mirrors produce 2 beam segments");
+assert.strictEqual(beam.complete, false, "Partial alignment is not complete");
+
+// Align all 4 mirrors -> 5 segments (sky->m1->m2->m3->m4->astrolabe), complete
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+beam = api.getStarlightBeamState(LEVELS[9]);
+assert.strictEqual(beam.segments.length, 5, "4 aligned mirrors produce 5 segments to astrolabe");
+assert.strictEqual(beam.complete, true, "All aligned mirrors complete the beam path");
+
+// Restart resets beam segments
+api.restartCurrentRun();
+beam = api.getStarlightBeamState(LEVELS[9]);
+assert.strictEqual(beam.segments.length, 0, "Restart resets beam segments");
+console.log("PASS: Celestial Starlight Beam Regression Tests");
+
+console.log("\nALL CELESTIAL STARLIGHT BEAM TESTS PASSED.");
