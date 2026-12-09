@@ -881,3 +881,11 @@ for (let a = 0; a < rects.length; a++) {
   }
 }
 console.log("PASS: Level Select 2x5 Grid Non-Overlap Layout");
+
+// 6. Main Menu Button vs Overlay Card Non-Overlap Test
+const overlayBottom = (540 - 220) / 2 + 220; // 380
+assert(
+  api.MENU_BUTTONS.levelSelect.y > overlayBottom,
+  `Level Select button (y=${api.MENU_BUTTONS.levelSelect.y}) must sit below menu card (bottom=${overlayBottom})`
+);
+console.log("PASS: Main Menu Button Non-Overlap");

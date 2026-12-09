@@ -1168,7 +1168,7 @@
   }
 
   const MENU_BUTTONS = {
-    levelSelect: { x: 380, y: 318, w: 200, h: 36, label: "Level Select" },
+    levelSelect: { x: 380, y: 394, w: 200, h: 36, label: "Level Select" },
     back: { x: 420, y: 412, w: 120, h: 32, label: "Back" }
   };
 
