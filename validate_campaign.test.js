@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, restartCurrentRun, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, togglePause, restartCurrentRun, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -396,3 +396,60 @@ for (const nonPlayingMode of [
 console.log("PASS: Ballast State Safety");
 
 console.log("\nALL BALLAST PATROL & COLLISION TESTS PASSED.");
+
+// --- Pause System Regression Tests ---
+setupLevelForTest(1); // Level 2
+api.gameState.player.x = 220;
+api.gameState.player.y = 350;
+api.gameState.player.vx = 100;
+const prePauseDawn = api.gameState.dawnRemaining;
+const prePauseBallastX = api.gameState.ballasts[0].x;
+const prePauseRingAngle = api.gameState.astrolabe.rings[0].angle;
+
+// Pause via input.pausePressed (P / Escape)
+api.input.pausePressed = true;
+api.update(0.05);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PAUSED, "Must enter PAUSED state");
+assert.strictEqual(api.gameState.dawnRemaining, prePauseDawn, "Dawn timer must freeze when paused");
+assert.strictEqual(api.gameState.ballasts[0].x, prePauseBallastX, "Ballasts must freeze when paused");
+assert.strictEqual(api.gameState.player.x, 220, "Player x must freeze when paused");
+
+// Further updates while paused must keep everything frozen
+api.input.left = true;
+api.input.interactPressed = true;
+api.update(0.05);
+api.input.left = false;
+assert.strictEqual(api.gameState.dawnRemaining, prePauseDawn, "Dawn timer stays frozen");
+assert.strictEqual(api.gameState.ballasts[0].x, prePauseBallastX, "Ballasts stay frozen");
+assert.strictEqual(api.gameState.player.x, 220, "Player stays frozen");
+assert.strictEqual(api.gameState.astrolabe.rings[0].angle, prePauseRingAngle, "Puzzle state preserved");
+
+// Resume via togglePause
+api.input.pausePressed = true;
+api.update(0.05);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Must resume to PLAYING");
+
+// Restart from PAUSED resets current level
+api.input.pausePressed = true;
+api.update(0.01);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PAUSED, "Should be PAUSED before restart");
+api.input.restartPressed = true;
+api.update(0.01);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Restart from PAUSED returns to PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 1, "Restart from PAUSED preserves levelIndex");
+assert.strictEqual(api.gameState.player.x, LEVELS[1].spawn.x, "Restart from PAUSED resets player x");
+
+// Cannot pause from non-playing states
+for (const nonPlay of [
+  api.GAME_STATES.MENU,
+  api.GAME_STATES.LEVEL_COMPLETE,
+  api.GAME_STATES.WON,
+  api.GAME_STATES.LOST
+]) {
+  api.gameState.mode = nonPlay;
+  api.togglePause();
+  assert.strictEqual(api.gameState.mode, nonPlay, `Cannot pause from ${nonPlay}`);
+}
+console.log("PASS: Pause System Regression Tests");
+
+console.log("\nALL PAUSE SYSTEM TESTS PASSED.");

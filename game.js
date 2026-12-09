@@ -11,6 +11,7 @@
   const GAME_STATES = {
     MENU: "MENU",
     PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
     WON: "WON",
     LOST: "LOST"
@@ -464,6 +465,7 @@
     rightPressed: false,
     jumpPressed: false,
     interactPressed: false,
+    pausePressed: false,
     restartPressed: false,
     mouse: {
       x: 0,
@@ -619,6 +621,14 @@
     gameState.mode = GAME_STATES.PLAYING;
   }
 
+  function togglePause() {
+    if (gameState.mode === GAME_STATES.PLAYING) {
+      gameState.mode = GAME_STATES.PAUSED;
+    } else if (gameState.mode === GAME_STATES.PAUSED) {
+      gameState.mode = GAME_STATES.PLAYING;
+    }
+  }
+
   function advanceLevel() {
     if (gameState.levelIndex + 1 < LEVELS.length) {
       loadLevel(gameState.levelIndex + 1);
@@ -667,6 +677,10 @@
       } else if (code === "KeyE") {
         if (!event.repeat) {
           input.interactPressed = true;
+        }
+      } else if (code === "KeyP" || code === "Escape") {
+        if (!event.repeat) {
+          input.pausePressed = true;
         }
       } else if (code === "KeyR") {
         if (!event.repeat) {
@@ -979,17 +993,23 @@
   }
 
   function update(dt) {
+    if (input.pausePressed) {
+      togglePause();
+    }
+
     if (input.restartPressed) {
       restartCurrentRun();
     }
 
     const level = LEVELS[gameState.levelIndex];
 
-    if (gameState.statusTimer > 0) {
+    if (gameState.statusTimer > 0 && gameState.mode !== GAME_STATES.PAUSED) {
       gameState.statusTimer = Math.max(0, gameState.statusTimer - dt);
     }
 
-    handleInteractions(level);
+    if (gameState.mode !== GAME_STATES.PAUSED) {
+      handleInteractions(level);
+    }
 
     if (gameState.mode === GAME_STATES.PLAYING) {
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
@@ -1014,6 +1034,7 @@
     input.rightPressed = false;
     input.jumpPressed = false;
     input.interactPressed = false;
+    input.pausePressed = false;
     input.restartPressed = false;
     input.mouse.clicked = false;
   }
@@ -1451,7 +1472,14 @@
       drawAstrolabeModal();
     }
 
-    if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
+    if (gameState.mode === GAME_STATES.PAUSED) {
+      drawOverlay(
+        "PAUSED",
+        `${level.name} — Navigation Halted.`,
+        "P / Escape: Resume   |   R: Restart Current Level   |   M: Sound",
+        "#d4af63"
+      );
+    } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
       drawOverlay(
         "DECK ALIGNED",
         `${level.name} complete (${gameState.levelIndex + 1}/${LEVELS.length}).`,
