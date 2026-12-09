@@ -1177,7 +1177,7 @@
     const row = Math.floor(index / 2);
     return {
       x: 135 + col * 355,
-      y: 155 + row * 48,
+      y: 148 + row * 50,
       w: 335,
       h: 40
     };

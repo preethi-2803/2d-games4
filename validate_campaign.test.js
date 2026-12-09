@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, startGame, advanceLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, loadBestCampaignTime, saveBestCampaignTime, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, startGame, advanceLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, loadBestCampaignTime, saveBestCampaignTime, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getLevelSelectCardRect, MENU_BUTTONS, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -861,3 +861,23 @@ assert.strictEqual(api.gameState.stats.bestTime, 10.0, "Equal-time run must not 
 console.log("PASS: Equal-Time Run Does Not Replace Best");
 
 console.log("\nALL ADDITIONAL REGRESSION TESTS PASSED.");
+
+// 5. Level Select 2x5 Grid Non-Overlap Layout Test
+const rects = [];
+for (let i = 0; i < 10; i++) {
+  rects.push(api.getLevelSelectCardRect(i));
+}
+rects.push(api.MENU_BUTTONS.back);
+for (let a = 0; a < rects.length; a++) {
+  for (let b = a + 1; b < rects.length; b++) {
+    const r1 = rects[a];
+    const r2 = rects[b];
+    const overlap =
+      r1.x < r2.x + r2.w &&
+      r1.x + r1.w > r2.x &&
+      r1.y < r2.y + r2.h &&
+      r1.y + r1.h > r2.y;
+    assert.strictEqual(overlap, false, `Level Select rect ${a} and ${b} must not overlap`);
+  }
+}
+console.log("PASS: Level Select 2x5 Grid Non-Overlap Layout");
