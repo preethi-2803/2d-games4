@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -612,3 +612,28 @@ assert.strictEqual(beam.segments.length, 0, "Restart resets beam segments");
 console.log("PASS: Celestial Starlight Beam Regression Tests");
 
 console.log("\nALL CELESTIAL STARLIGHT BEAM TESTS PASSED.");
+
+// --- Player Animation State Regression Tests ---
+setupLevelForTest(0);
+const p = api.gameState.player;
+p.onGround = true;
+p.vx = 0;
+p.landTimer = 0;
+assert.strictEqual(api.getPlayerAnimState(p), "idle", "Grounded stationary player is idle");
+
+p.vx = 280;
+assert.strictEqual(api.getPlayerAnimState(p), "walk", "Grounded moving player is walk");
+
+p.onGround = false;
+p.vy = -300;
+assert.strictEqual(api.getPlayerAnimState(p), "jump", "Airborne rising player is jump");
+
+p.vy = 200;
+assert.strictEqual(api.getPlayerAnimState(p), "fall", "Airborne descending player is fall");
+
+p.onGround = true;
+p.landTimer = 0.12;
+assert.strictEqual(api.getPlayerAnimState(p), "land", "Recently landed player is land");
+console.log("PASS: Player Animation State Regression Tests");
+
+console.log("\nALL PLAYER ANIMATION TESTS PASSED.");

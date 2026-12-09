@@ -581,8 +581,23 @@
       vy: 0,
       onGround: false,
       facing: 1,
-      invulnTimer: 0
+      invulnTimer: 0,
+      animTime: 0,
+      landTimer: 0
     };
+  }
+
+  function getPlayerAnimState(p) {
+    if (!p.onGround) {
+      return p.vy < 0 ? "jump" : "fall";
+    }
+    if (p.landTimer > 0) {
+      return "land";
+    }
+    if (Math.abs(p.vx) > 1) {
+      return "walk";
+    }
+    return "idle";
   }
 
   function loadLevel(index) {
@@ -794,6 +809,10 @@
   function updatePlayer(dt, level) {
     const p = gameState.player;
     const wasOnGround = p.onGround;
+    p.animTime += dt;
+    if (p.landTimer > 0) {
+      p.landTimer = Math.max(0, p.landTimer - dt);
+    }
 
     let moveDir = 0;
     if (input.left) moveDir -= 1;
@@ -851,6 +870,7 @@
     }
 
     if (!wasOnGround && p.onGround) {
+      p.landTimer = 0.12;
       audio.play("land");
     }
 
@@ -1435,16 +1455,50 @@
     if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 12) % 2 === 0) {
       return;
     }
+    const anim = getPlayerAnimState(p);
+    let scaleX = 1;
+    let scaleY = 1;
+    let bobY = 0;
+    let stride = 0;
+
+    if (anim === "idle") {
+      bobY = Math.sin(p.animTime * 3) * 1;
+    } else if (anim === "walk") {
+      stride = Math.sin(p.animTime * 14) * 3;
+      bobY = -Math.abs(Math.sin(p.animTime * 14)) * 1.5;
+    } else if (anim === "jump") {
+      scaleX = 0.94;
+      scaleY = 1.06;
+    } else if (anim === "fall") {
+      scaleX = 0.96;
+      scaleY = 1.04;
+    } else if (anim === "land") {
+      scaleX = 1.12;
+      scaleY = 0.88;
+    }
+
+    ctx.save();
+    ctx.translate(p.x + p.w / 2, p.y + p.h);
+    ctx.scale(scaleX, scaleY);
+    const rx = -p.w / 2;
+    const ry = -p.h + bobY;
+
     ctx.fillStyle = "#d99b43";
-    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillRect(rx, ry, p.w, p.h - 4);
+
+    // Animated boots/legs
+    ctx.fillStyle = "#5c3f28";
+    ctx.fillRect(rx + 4 + stride, ry + p.h - 6, 7, 6);
+    ctx.fillRect(rx + p.w - 11 - stride, ry + p.h - 6, 7, 6);
 
     // Simple navigator coat & visor detail
     ctx.fillStyle = "#22384a";
-    ctx.fillRect(p.x + 4, p.y + 14, p.w - 8, p.h - 18);
+    ctx.fillRect(rx + 4, ry + 14, p.w - 8, p.h - 20);
 
     ctx.fillStyle = "#f4e6c8";
-    const eyeX = p.facing >= 0 ? p.x + p.w - 10 : p.x + 4;
-    ctx.fillRect(eyeX, p.y + 6, 6, 5);
+    const eyeX = p.facing >= 0 ? rx + p.w - 10 : rx + 4;
+    ctx.fillRect(eyeX, ry + 6, 6, 5);
+    ctx.restore();
   }
 
   function drawBrassFrame(x, y, w, h, accent = "#d4af63") {
