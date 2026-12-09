@@ -1,0 +1,120 @@
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const gamePath = path.join(__dirname, "game.js");
+const source = fs.readFileSync(gamePath, "utf8");
+
+// Minimal browser/canvas stub to evaluate game.js in Node without modifying production code
+const noop = () => {};
+const mockCtx = {
+  createLinearGradient: () => ({ addColorStop: noop }),
+  fillRect: noop,
+  strokeRect: noop,
+  fillText: noop,
+  beginPath: noop,
+  moveTo: noop,
+  lineTo: noop,
+  arc: noop,
+  stroke: noop,
+  fill: noop,
+  closePath: noop,
+  save: noop,
+  restore: noop,
+  translate: noop,
+  rotate: noop
+};
+const mockCanvas = {
+  width: 960,
+  height: 540,
+  getContext: () => mockCtx,
+  addEventListener: noop,
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 540 })
+};
+
+const sandbox = {
+  document: { getElementById: () => mockCanvas },
+  window: { addEventListener: noop },
+  performance: { now: () => 0 },
+  requestAnimationFrame: noop,
+  Math,
+  console
+};
+
+// Expose LEVELS from the IIFE for inspection
+const instrumented = source.replace(
+  "const LEVELS = [",
+  "const LEVELS = globalThis.__LEVELS__ = ["
+);
+
+vm.runInNewContext(instrumented, sandbox);
+
+const LEVELS = sandbox.globalThis ? sandbox.globalThis.__LEVELS__ : sandbox.__LEVELS__;
+
+assert(Array.isArray(LEVELS), "LEVELS must be an array");
+assert.strictEqual(LEVELS.length, 10, `Expected 10 levels, got ${LEVELS.length}`);
+
+for (let i = 0; i < LEVELS.length; i++) {
+  const lvl = LEVELS[i];
+  const label = `Level ${i + 1} (${lvl.name})`;
+
+  // 1-2. Sequential IDs & required properties
+  assert.strictEqual(lvl.id, i + 1, `${label}: expected id ${i + 1}, got ${lvl.id}`);
+  assert(typeof lvl.name === "string" && lvl.name.length > 0, `${label}: missing name`);
+  assert(typeof lvl.dawnSeconds === "number" && lvl.dawnSeconds > 0, `${label}: invalid dawnSeconds`);
+  assert(typeof lvl.objective === "string" && lvl.objective.length > 0, `${label}: missing objective`);
+
+  // 3. Valid spawn
+  assert(lvl.spawn && typeof lvl.spawn.x === "number" && typeof lvl.spawn.y === "number", `${label}: invalid spawn`);
+  assert(lvl.spawn.x >= 0 && lvl.spawn.x <= 932, `${label}: spawn.x out of bounds`);
+  assert(lvl.spawn.y >= 0 && lvl.spawn.y <= 500, `${label}: spawn.y out of bounds`);
+
+  // 4. Valid platforms
+  assert(Array.isArray(lvl.platforms) && lvl.platforms.length > 0, `${label}: missing platforms`);
+  for (const p of lvl.platforms) {
+    assert(p.w > 0 && p.h > 0, `${label}: platform has non-positive size`);
+    assert(p.x >= 0 && p.x + p.w <= 960, `${label}: platform x out of bounds`);
+    assert(p.y >= 0 && p.y + p.h <= 540, `${label}: platform y out of bounds`);
+  }
+
+  // 5. Astrolabe & ring targets (1-4 rings supported by modal)
+  assert(Array.isArray(lvl.astrolabeNodes) && lvl.astrolabeNodes.length === 1, `${label}: expected 1 astrolabeNode`);
+  const astro = lvl.astrolabeNodes[0];
+  assert(Array.isArray(astro.rings) && astro.rings.length >= 2 && astro.rings.length <= 4, `${label}: invalid ring count ${astro.rings.length}`);
+  for (const r of astro.rings) {
+    assert(typeof r.label === "string" && r.label.length > 0, `${label}: ring missing label`);
+    assert(r.initialAngle >= 0 && r.initialAngle < 360, `${label}: ring initialAngle out of range`);
+    assert(r.targetAngle >= 0 && r.targetAngle < 360, `${label}: ring targetAngle out of range`);
+    assert.strictEqual(r.targetAngle % 15, 0, `${label}: ring targetAngle ${r.targetAngle} not on 15° grid`);
+  }
+
+  // 6. Valid mirror & switch references
+  assert(Array.isArray(lvl.mirrorNodes), `${label}: mirrorNodes must be an array`);
+  assert(Array.isArray(lvl.mirrorSwitches), `${label}: mirrorSwitches must be an array`);
+  const mirrorIds = new Set(lvl.mirrorNodes.map((m) => m.id));
+  assert.strictEqual(mirrorIds.size, lvl.mirrorNodes.length, `${label}: duplicate mirror id`);
+  for (const m of lvl.mirrorNodes) {
+    assert(m.angleDeg >= 0 && m.angleDeg < 360, `${label}: mirror angleDeg out of range`);
+    assert(m.targetAngleDeg >= 0 && m.targetAngleDeg < 360, `${label}: mirror targetAngleDeg out of range`);
+    assert.strictEqual((m.targetAngleDeg - m.angleDeg + 360) % 45, 0, `${label}: mirror ${m.id} target not reachable in 45° steps`);
+  }
+  for (const sw of lvl.mirrorSwitches) {
+    assert(mirrorIds.has(sw.mirrorId), `${label}: switch ${sw.id} references unknown mirror ${sw.mirrorId}`);
+  }
+
+  // 7. Valid ballast hazard configurations & patrol ranges
+  assert(Array.isArray(lvl.ballastZones), `${label}: ballastZones must be an array`);
+  for (const b of lvl.ballastZones) {
+    assert(b.w > 0 && b.h > 0 && b.speed > 0, `${label}: invalid ballast dimensions/speed`);
+    assert(b.minX < b.maxX - b.w, `${label}: invalid ballast patrol range`);
+    assert(b.x >= b.minX && b.x + b.w <= b.maxX, `${label}: ballast initial x outside patrol range`);
+    assert(b.dir === 1 || b.dir === -1, `${label}: ballast dir must be 1 or -1`);
+  }
+
+  console.log(`PASS: ${label} — ${astro.rings.length} rings, ${lvl.mirrorNodes.length} mirrors, ${lvl.ballastZones.length} ballasts`);
+}
+
+console.log("\nALL 10 LEVELS VALIDATED SUCCESSFULLY.");
