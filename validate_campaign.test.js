@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, loadBestCampaignTime, createCampaignStats, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -684,3 +684,52 @@ api.audio.muted = false;
 console.log("PASS: Audio Variety & Mute Regression Tests");
 
 console.log("\nALL AUDIO VARIETY TESTS PASSED.");
+
+// --- Campaign Run Statistics & Results Regression Tests ---
+assert.strictEqual(api.loadBestCampaignTime(), null, "Unavailable storage returns null bestTime");
+api.restartCampaign();
+assert.strictEqual(api.gameState.stats.totalTime, 0, "Campaign restart resets totalTime");
+assert.strictEqual(api.gameState.stats.totalDeaths, 0, "Campaign restart resets totalDeaths");
+assert.strictEqual(api.gameState.stats.levelsCompleted, 0, "Campaign restart resets levelsCompleted");
+
+// Timer accumulates while PLAYING and freezes while PAUSED
+api.update(0.05);
+assert(Math.abs(api.gameState.stats.totalTime - 0.05) < 1e-6, "totalTime accumulates while PLAYING");
+assert(Math.abs(api.gameState.stats.levelTime - 0.05) < 1e-6, "levelTime accumulates while PLAYING");
+api.togglePause();
+api.update(0.05);
+assert(Math.abs(api.gameState.stats.totalTime - 0.05) < 1e-6, "totalTime freezes while PAUSED");
+api.togglePause();
+
+// Death counting via ballast collision
+api.loadLevel(1);
+api.gameState.mode = api.GAME_STATES.PLAYING;
+api.gameState.player.x = api.gameState.ballasts[0].x;
+api.gameState.player.y = api.gameState.ballasts[0].y;
+api.updateBallasts(0.01, LEVELS[1]);
+assert.strictEqual(api.gameState.stats.totalDeaths, 1, "Ballast hit increments totalDeaths");
+assert.strictEqual(api.gameState.stats.levelDeaths, 1, "Ballast hit increments levelDeaths");
+
+// Current-level restart preserves totalDeaths and totalTime
+const preRestartTotalDeaths = api.gameState.stats.totalDeaths;
+api.restartCurrentRun();
+assert.strictEqual(api.gameState.stats.totalDeaths, preRestartTotalDeaths, "restartCurrentRun preserves totalDeaths");
+assert.strictEqual(api.gameState.stats.levelDeaths, 0, "restartCurrentRun resets levelDeaths");
+
+// Exactly-once level completion recording & bestTime update on Level 10
+api.loadLevel(9);
+api.gameState.mode = api.GAME_STATES.PLAYING;
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.stats.levelsCompleted, 1, "levelsCompleted increments once");
+assert.strictEqual(api.checkTriangulationComplete(), false, "Duplicate completion does not re-record");
+assert.strictEqual(api.gameState.stats.levelsCompleted, 1, "levelsCompleted stays 1");
+assert(api.gameState.stats.bestTime !== null, "bestTime updates on Level 10 completion");
+console.log("PASS: Campaign Run Statistics & Results Regression Tests");
+
+console.log("\nALL CAMPAIGN STATS TESTS PASSED.");

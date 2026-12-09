@@ -481,6 +481,36 @@
   const MIRROR_STEP_DEG = 45;
   const SWITCH_INTERACT_RANGE = 52;
   const UNLOCK_STORAGE_KEY = "g0527_max_unlocked_level";
+  const BEST_TIME_STORAGE_KEY = "g0527_best_campaign_time";
+
+  function loadBestCampaignTime() {
+    try {
+      const val = parseFloat(localStorage.getItem(BEST_TIME_STORAGE_KEY));
+      return Number.isFinite(val) && val > 0 ? val : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveBestCampaignTime(seconds) {
+    try {
+      localStorage.setItem(BEST_TIME_STORAGE_KEY, seconds.toFixed(2));
+    } catch (_err) {
+      // Ignore storage errors if unavailable
+    }
+  }
+
+  function createCampaignStats() {
+    return {
+      totalTime: 0,
+      totalDeaths: 0,
+      levelTime: 0,
+      levelDeaths: 0,
+      levelsCompleted: 0,
+      perLevel: {},
+      bestTime: loadBestCampaignTime()
+    };
+  }
 
   function loadMaxUnlockedLevel() {
     try {
@@ -573,7 +603,8 @@
     maxUnlockedLevel: loadMaxUnlockedLevel(),
     showLevelSelect: false,
     ambientTime: 0,
-    ambientParticles: createAmbientParticles()
+    ambientParticles: createAmbientParticles(),
+    stats: createCampaignStats()
   };
 
   function createAmbientParticles() {
@@ -672,9 +703,14 @@
     }));
     gameState.statusMessage = `${level.name} loaded`;
     gameState.statusTimer = 2.0;
+    if (gameState.stats) {
+      gameState.stats.levelTime = 0;
+      gameState.stats.levelDeaths = 0;
+    }
   }
 
   function startGame() {
+    gameState.stats = createCampaignStats();
     loadLevel(0);
     gameState.mode = GAME_STATES.PLAYING;
   }
@@ -701,6 +737,7 @@
   }
 
   function restartCampaign() {
+    gameState.stats = createCampaignStats();
     loadLevel(0);
     gameState.statusMessage = "";
     gameState.statusTimer = 0;
@@ -914,6 +951,8 @@
       p.y = level.spawn.y;
       p.vx = 0;
       p.vy = 0;
+      gameState.stats.totalDeaths += 1;
+      gameState.stats.levelDeaths += 1;
       setStatus("Fell below the hull — returned to deck.", 1.8);
     }
   }
@@ -987,6 +1026,11 @@
     }
     astro.triangulated = true;
     astro.active = false;
+    gameState.stats.perLevel[gameState.levelIndex] = {
+      time: gameState.stats.levelTime,
+      deaths: gameState.stats.levelDeaths
+    };
+    gameState.stats.levelsCompleted += 1;
     setStatus("Star bearing successfully triangulated!", 2.5);
     if (gameState.levelIndex + 1 < LEVELS.length) {
       const nextUnlock = gameState.levelIndex + 2;
@@ -999,6 +1043,10 @@
     } else {
       gameState.maxUnlockedLevel = LEVELS.length;
       saveMaxUnlockedLevel(LEVELS.length);
+      if (gameState.stats.bestTime === null || gameState.stats.totalTime < gameState.stats.bestTime) {
+        gameState.stats.bestTime = gameState.stats.totalTime;
+        saveBestCampaignTime(gameState.stats.bestTime);
+      }
       audio.play("win");
       gameState.mode = GAME_STATES.WON;
     }
@@ -1206,6 +1254,8 @@
         p.vy = 0;
         p.invulnTimer = 1.2;
         gameState.astrolabe.active = false;
+        gameState.stats.totalDeaths += 1;
+        gameState.stats.levelDeaths += 1;
         audio.play("ballastHit");
         setStatus("Hit by shifting cannon ballast! Returned to deck.", 1.8);
       }
@@ -1253,6 +1303,8 @@
 
     if (gameState.mode === GAME_STATES.PLAYING) {
       updateAmbientEffects(dt);
+      gameState.stats.totalTime += dt;
+      gameState.stats.levelTime += dt;
       gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - dt);
       if (gameState.dawnRemaining <= 0) {
         gameState.astrolabe.active = false;
@@ -1896,9 +1948,11 @@
         "#5fe39d"
       );
     } else if (gameState.mode === GAME_STATES.WON) {
+      const totalStr = gameState.stats.totalTime.toFixed(1);
+      const bestStr = gameState.stats.bestTime !== null ? `${gameState.stats.bestTime.toFixed(1)}s` : `${totalStr}s`;
       drawOverlay(
         "ZENITH TRIANGULATED — VOYAGE COMPLETE",
-        "All 10 galleon decks aligned before dawn broke!",
+        `Time: ${totalStr}s  |  Best: ${bestStr}  |  Deaths: ${gameState.stats.totalDeaths}  |  Decks: ${gameState.stats.levelsCompleted}/10`,
         "Enter: New Campaign   |   R: Replay Final Deck   |   Shift+R: Restart Campaign",
         "#ffd27a",
         true
