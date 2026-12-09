@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -493,3 +493,51 @@ assert.strictEqual(api.gameState.levelIndex, 0, "Enter on WON starts at Level 1"
 console.log("PASS: Full Campaign Restart Regression Tests");
 
 console.log("\nALL FULL CAMPAIGN RESTART TESTS PASSED.");
+
+// --- Level Select & Unlock Progression Regression Tests ---
+// 1. Initial unlock state (storage unavailable in Node sandbox -> defaults to 1)
+assert.strictEqual(api.loadMaxUnlockedLevel(), 1, "Initial maxUnlockedLevel must default to 1");
+api.gameState.maxUnlockedLevel = 1;
+assert.strictEqual(api.selectLevel(1), false, "Locked Level 2 must be rejected initially");
+assert.strictEqual(api.selectLevel(-1), false, "Negative level index must be rejected");
+assert.strictEqual(api.selectLevel(10), false, "Out-of-bounds level index must be rejected");
+
+// 2. Sequential unlock progression (completing Level 1 unlocks Level 2)
+api.gameState.maxUnlockedLevel = 1;
+setupLevelForTest(0);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.maxUnlockedLevel, 2, "Completing Level 1 unlocks Level 2");
+
+// 3. Unlocked level selection initializes level state
+assert.strictEqual(api.selectLevel(1), true, "Unlocked Level 2 must be selectable");
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "selectLevel enters PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 1, "selectLevel loads Level 2");
+assert.strictEqual(api.gameState.dawnRemaining, LEVELS[1].dawnSeconds, "selectLevel resets timer");
+assert.strictEqual(api.gameState.ballasts.length, LEVELS[1].ballastZones.length, "selectLevel loads ballasts");
+
+// 4. Current-level restart & full campaign restart preserve unlock progress
+api.restartCurrentRun();
+assert.strictEqual(api.gameState.maxUnlockedLevel, 2, "restartCurrentRun preserves maxUnlockedLevel");
+api.restartCampaign();
+assert.strictEqual(api.gameState.maxUnlockedLevel, 2, "restartCampaign preserves maxUnlockedLevel");
+
+// 5. Level 10 completion unlocks full campaign
+setupLevelForTest(9);
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.maxUnlockedLevel, 10, "Level 10 completion unlocks all 10 levels");
+assert.strictEqual(api.selectLevel(9), true, "Level 10 is selectable once unlocked");
+console.log("PASS: Level Select & Unlock Progression Regression Tests");
+
+console.log("\nALL LEVEL SELECT TESTS PASSED.");

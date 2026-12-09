@@ -480,6 +480,24 @@
   const ASTROLABE_INTERACT_RANGE = 68;
   const MIRROR_STEP_DEG = 45;
   const SWITCH_INTERACT_RANGE = 52;
+  const UNLOCK_STORAGE_KEY = "g0527_max_unlocked_level";
+
+  function loadMaxUnlockedLevel() {
+    try {
+      const val = parseInt(localStorage.getItem(UNLOCK_STORAGE_KEY), 10);
+      return Number.isFinite(val) ? Math.max(1, Math.min(val, LEVELS.length)) : 1;
+    } catch (_err) {
+      return 1;
+    }
+  }
+
+  function saveMaxUnlockedLevel(levelNum) {
+    try {
+      localStorage.setItem(UNLOCK_STORAGE_KEY, String(levelNum));
+    } catch (_err) {
+      // Ignore storage errors if unavailable
+    }
+  }
 
   const audio = {
     ctx: null,
@@ -548,7 +566,9 @@
     },
     mirrors: [],
     nearSwitch: null,
-    ballasts: []
+    ballasts: [],
+    maxUnlockedLevel: loadMaxUnlockedLevel(),
+    showLevelSelect: false
   };
 
   function createPlayer(spawn) {
@@ -620,6 +640,17 @@
     }
     loadLevel(gameState.levelIndex);
     gameState.mode = GAME_STATES.PLAYING;
+  }
+
+  function selectLevel(index) {
+    const levelNum = index + 1;
+    if (index < 0 || index >= LEVELS.length || levelNum > gameState.maxUnlockedLevel) {
+      return false;
+    }
+    loadLevel(index);
+    gameState.showLevelSelect = false;
+    gameState.mode = GAME_STATES.PLAYING;
+    return true;
   }
 
   function restartCampaign() {
@@ -865,9 +896,16 @@
     astro.active = false;
     setStatus("Star bearing successfully triangulated!", 2.5);
     if (gameState.levelIndex + 1 < LEVELS.length) {
+      const nextUnlock = gameState.levelIndex + 2;
+      if (nextUnlock > gameState.maxUnlockedLevel) {
+        gameState.maxUnlockedLevel = nextUnlock;
+        saveMaxUnlockedLevel(nextUnlock);
+      }
       audio.play("levelComplete");
       gameState.mode = GAME_STATES.LEVEL_COMPLETE;
     } else {
+      gameState.maxUnlockedLevel = LEVELS.length;
+      saveMaxUnlockedLevel(LEVELS.length);
       audio.play("win");
       gameState.mode = GAME_STATES.WON;
     }
@@ -949,6 +987,22 @@
     }
   }
 
+  const MENU_BUTTONS = {
+    levelSelect: { x: 380, y: 318, w: 200, h: 36, label: "Level Select" },
+    back: { x: 420, y: 412, w: 120, h: 32, label: "Back" }
+  };
+
+  function getLevelSelectCardRect(index) {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    return {
+      x: 135 + col * 355,
+      y: 155 + row * 48,
+      w: 335,
+      h: 40
+    };
+  }
+
   function handleInteractions(level) {
     gameState.astrolabe.nearNode = isPlayerNearAstrolabe(level);
     gameState.nearSwitch = gameState.astrolabe.active ? null : findNearestSwitch(level);
@@ -970,7 +1024,22 @@
 
     if (input.mouse.clicked) {
       if (gameState.mode === GAME_STATES.MENU) {
-        startGame();
+        if (gameState.showLevelSelect) {
+          if (pointInRect(input.mouse.x, input.mouse.y, MENU_BUTTONS.back)) {
+            gameState.showLevelSelect = false;
+          } else {
+            for (let i = 0; i < LEVELS.length; i++) {
+              if (pointInRect(input.mouse.x, input.mouse.y, getLevelSelectCardRect(i))) {
+                selectLevel(i);
+                break;
+              }
+            }
+          }
+        } else if (pointInRect(input.mouse.x, input.mouse.y, MENU_BUTTONS.levelSelect)) {
+          gameState.showLevelSelect = true;
+        } else {
+          startGame();
+        }
       } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
         advanceLevel();
       }
@@ -1489,13 +1558,75 @@
 
     if (gameState.mode === GAME_STATES.MENU) {
       drawLevel(LEVELS[0]);
-      drawOverlay(
-        "G0527 – GALLEON ASTROLABE",
-        "Chart the sunken decks and triangulate star bearings before dawn.",
-        "ENTER / Click: Begin  |  A/D: Move  |  Space: Jump  |  E: Interact  |  R: Restart  |  M: Sound",
-        "#d4af63",
-        true
-      );
+      if (gameState.showLevelSelect) {
+        ctx.save();
+        ctx.fillStyle = "rgba(3, 10, 16, 0.85)";
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        drawBrassFrame(110, 95, 740, 365, "#d4af63");
+        ctx.fillStyle = "#d4af63";
+        ctx.font = "bold 22px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SELECT DECK (LEVELS 1–10)", CANVAS_WIDTH / 2, 132);
+        ctx.textAlign = "left";
+
+        for (let i = 0; i < LEVELS.length; i++) {
+          const rect = getLevelSelectCardRect(i);
+          const unlocked = i + 1 <= gameState.maxUnlockedLevel;
+          const hovered = unlocked && pointInRect(input.mouse.x, input.mouse.y, rect);
+          ctx.fillStyle = unlocked
+            ? hovered
+              ? "rgba(212, 175, 99, 0.24)"
+              : "rgba(9, 28, 42, 0.95)"
+            : "rgba(12, 18, 24, 0.7)";
+          ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+          ctx.strokeStyle = unlocked ? (hovered ? "#ffd27a" : "#d4af63") : "rgba(120, 130, 140, 0.35)";
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+
+          ctx.fillStyle = unlocked ? "#f2e5c9" : "#6c7a86";
+          ctx.font = "bold 13px Trebuchet MS, sans-serif";
+          ctx.fillText(LEVELS[i].name, rect.x + 12, rect.y + 24);
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = unlocked ? "#5fe39d" : "#6c7a86";
+          ctx.font = "12px Trebuchet MS, sans-serif";
+          ctx.fillText(unlocked ? "Unlocked" : "Locked", rect.x + rect.w - 12, rect.y + 24);
+          ctx.textAlign = "left";
+        }
+
+        const backBtn = MENU_BUTTONS.back;
+        const backHover = pointInRect(input.mouse.x, input.mouse.y, backBtn);
+        ctx.fillStyle = backHover ? "rgba(212, 175, 99, 0.25)" : "rgba(9, 28, 42, 0.95)";
+        ctx.fillRect(backBtn.x, backBtn.y, backBtn.w, backBtn.h);
+        ctx.strokeStyle = "#d4af63";
+        ctx.strokeRect(backBtn.x, backBtn.y, backBtn.w, backBtn.h);
+        ctx.fillStyle = "#f2e5c9";
+        ctx.font = "bold 13px Trebuchet MS, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(backBtn.label, backBtn.x + backBtn.w / 2, backBtn.y + 21);
+        ctx.restore();
+      } else {
+        drawOverlay(
+          "G0527 – GALLEON ASTROLABE",
+          "Chart the sunken decks and triangulate star bearings before dawn.",
+          "ENTER / Click: Begin  |  A/D: Move  |  Space: Jump  |  E: Interact  |  R: Restart  |  M: Sound",
+          "#d4af63",
+          true
+        );
+        const btn = MENU_BUTTONS.levelSelect;
+        const hovered = pointInRect(input.mouse.x, input.mouse.y, btn);
+        ctx.save();
+        ctx.fillStyle = hovered ? "rgba(212, 175, 99, 0.25)" : "rgba(9, 28, 42, 0.95)";
+        ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+        ctx.strokeStyle = hovered ? "#ffd27a" : "#d4af63";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+        ctx.fillStyle = "#f2e5c9";
+        ctx.font = "bold 13px Trebuchet MS, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + 23);
+        ctx.restore();
+      }
       return;
     }
 
