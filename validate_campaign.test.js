@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -541,3 +541,45 @@ assert.strictEqual(api.selectLevel(9), true, "Level 10 is selectable once unlock
 console.log("PASS: Level Select & Unlock Progression Regression Tests");
 
 console.log("\nALL LEVEL SELECT TESTS PASSED.");
+
+// --- Astrolabe Mouse Interaction Regression Tests ---
+setupLevelForTest(6); // Level 7 (4 rings)
+api.gameState.astrolabe.active = true;
+api.gameState.astrolabe.selectedRing = 0;
+const astroLayout = api.getAstrolabeModalLayout();
+
+// 1. Clicking ring row 2 selects index 2
+api.input.mouse.x = astroLayout.ringRects[2].x + 10;
+api.input.mouse.y = astroLayout.ringRects[2].y + 10;
+api.input.mouse.clicked = true;
+api.handleInteractions(LEVELS[6]);
+assert.strictEqual(api.gameState.astrolabe.selectedRing, 2, "Clicking ring row 2 selects index 2");
+assert.strictEqual(api.input.mouse.clicked, false, "Modal must consume mouse click");
+
+// 2. Clicking +15° rotates selected ring by +15°
+const beforePlus = api.gameState.astrolabe.rings[2].angle;
+api.input.mouse.x = astroLayout.plusBtn.x + 10;
+api.input.mouse.y = astroLayout.plusBtn.y + 10;
+api.input.mouse.clicked = true;
+api.handleInteractions(LEVELS[6]);
+assert.strictEqual(
+  api.gameState.astrolabe.rings[2].angle,
+  (beforePlus + 15) % 360,
+  "Plus button rotates selected ring by +15°"
+);
+
+// 3. Clicking -15° wraps 0° -> 345°
+api.gameState.astrolabe.selectedRing = 0;
+api.gameState.astrolabe.rings[0].angle = 0;
+api.input.mouse.x = astroLayout.minusBtn.x + 10;
+api.input.mouse.y = astroLayout.minusBtn.y + 10;
+api.input.mouse.clicked = true;
+api.handleInteractions(LEVELS[6]);
+assert.strictEqual(
+  api.gameState.astrolabe.rings[0].angle,
+  345,
+  "Minus button wraps 0° to 345°"
+);
+console.log("PASS: Astrolabe Mouse Interaction Regression Tests");
+
+console.log("\nALL ASTROLABE MOUSE TESTS PASSED.");

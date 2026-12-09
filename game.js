@@ -732,7 +732,21 @@
       } else if (code === "Enter") {
         if (gameState.mode === GAME_STATES.MENU) {
           startGame();
-        } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
+        } else if (gameState.mode === GAME_STATES.PLAYING && gameState.astrolabe.active) {
+        const layout = getAstrolabeModalLayout();
+        for (let i = 0; i < layout.ringRects.length; i++) {
+          if (pointInRect(input.mouse.x, input.mouse.y, layout.ringRects[i])) {
+            gameState.astrolabe.selectedRing = i;
+            break;
+          }
+        }
+        if (pointInRect(input.mouse.x, input.mouse.y, layout.minusBtn)) {
+          rotateSelectedRing(-ASTROLABE_STEP_DEG);
+        } else if (pointInRect(input.mouse.x, input.mouse.y, layout.plusBtn)) {
+          rotateSelectedRing(ASTROLABE_STEP_DEG);
+        }
+        input.mouse.clicked = false;
+      } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
           advanceLevel();
         } else if (gameState.mode === GAME_STATES.WON) {
           restartCampaign();
@@ -944,6 +958,59 @@
     return Math.hypot(px - node.x, py - node.y) <= ASTROLABE_INTERACT_RANGE;
   }
 
+  function rotateSelectedRing(deltaDeg) {
+    const astro = gameState.astrolabe;
+    const rings = astro.rings;
+    if (!astro.active || rings.length === 0) return;
+
+    const selected = rings[astro.selectedRing];
+    selected.angle = wrapAngle(selected.angle + deltaDeg);
+
+    if (isRingAligned(selected)) {
+      audio.play("ringAligned");
+    } else {
+      audio.play("rotate");
+    }
+
+    if (!checkTriangulationComplete()) {
+      if (rings.every(isRingAligned) && !areAllMirrorsAligned()) {
+        setStatus("Rings aligned, but mirror panels need rotation!", 1.8);
+      } else {
+        setStatus(getAstrolabeFeedback(), 1.2);
+      }
+    }
+  }
+
+  function getAstrolabeModalLayout() {
+    const rings = gameState.astrolabe.rings;
+    const panelW = 540;
+    const panelH = 310;
+    const panelX = (CANVAS_WIDTH - panelW) / 2;
+    const panelY = (CANVAS_HEIGHT - panelH) / 2 + 12;
+    const listX = panelX + 245;
+    const compact = rings.length >= 4;
+    let listY = panelY + (compact ? 64 : 76);
+    const rowH = compact ? 38 : 46;
+    const rowStep = compact ? 46 : 58;
+
+    const ringRects = rings.map(() => {
+      const rect = { x: listX, y: listY - 16, w: 272, h: rowH };
+      listY += rowStep;
+      return rect;
+    });
+
+    return {
+      panelX,
+      panelY,
+      panelW,
+      panelH,
+      compact,
+      ringRects,
+      minusBtn: { x: panelX + 20, y: panelY + 240, w: 54, h: 26, label: "−15°" },
+      plusBtn: { x: panelX + 82, y: panelY + 240, w: 54, h: 26, label: "+15°" }
+    };
+  }
+
   function updateAstrolabeInteraction() {
     const astro = gameState.astrolabe;
     const rings = astro.rings;
@@ -956,34 +1023,11 @@
       astro.selectedRing = (astro.selectedRing + 1) % rings.length;
     }
 
-    let rotated = false;
     if (input.leftPressed) {
-      rings[astro.selectedRing].angle = wrapAngle(
-        rings[astro.selectedRing].angle - ASTROLABE_STEP_DEG
-      );
-      rotated = true;
+      rotateSelectedRing(-ASTROLABE_STEP_DEG);
     }
     if (input.rightPressed) {
-      rings[astro.selectedRing].angle = wrapAngle(
-        rings[astro.selectedRing].angle + ASTROLABE_STEP_DEG
-      );
-      rotated = true;
-    }
-
-    if (rotated) {
-      const selected = rings[astro.selectedRing];
-      if (isRingAligned(selected)) {
-        audio.play("ringAligned");
-      } else {
-        audio.play("rotate");
-      }
-      if (!checkTriangulationComplete()) {
-        if (rings.every(isRingAligned) && !areAllMirrorsAligned()) {
-          setStatus("Rings aligned, but mirror panels need rotation!", 1.8);
-        } else {
-          setStatus(getAstrolabeFeedback(), 1.2);
-        }
-      }
+      rotateSelectedRing(ASTROLABE_STEP_DEG);
     }
   }
 
@@ -1040,6 +1084,20 @@
         } else {
           startGame();
         }
+      } else if (gameState.mode === GAME_STATES.PLAYING && gameState.astrolabe.active) {
+        const layout = getAstrolabeModalLayout();
+        for (let i = 0; i < layout.ringRects.length; i++) {
+          if (pointInRect(input.mouse.x, input.mouse.y, layout.ringRects[i])) {
+            gameState.astrolabe.selectedRing = i;
+            break;
+          }
+        }
+        if (pointInRect(input.mouse.x, input.mouse.y, layout.minusBtn)) {
+          rotateSelectedRing(-ASTROLABE_STEP_DEG);
+        } else if (pointInRect(input.mouse.x, input.mouse.y, layout.plusBtn)) {
+          rotateSelectedRing(ASTROLABE_STEP_DEG);
+        }
+        input.mouse.clicked = false;
       } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
         advanceLevel();
       }
@@ -1447,10 +1505,8 @@
   function drawAstrolabeModal() {
     const astro = gameState.astrolabe;
     const rings = astro.rings;
-    const panelW = 540;
-    const panelH = 310;
-    const panelX = (CANVAS_WIDTH - panelW) / 2;
-    const panelY = (CANVAS_HEIGHT - panelH) / 2 + 12;
+    const layout = getAstrolabeModalLayout();
+    const { panelX, panelY, panelW, panelH, compact, ringRects, minusBtn, plusBtn } = layout;
 
     ctx.save();
     ctx.fillStyle = "rgba(4, 13, 21, 0.92)";
@@ -1465,11 +1521,11 @@
 
     // Dial on the left
     const dialX = panelX + 120;
-    const dialY = panelY + 158;
-    const maxR = 82;
+    const dialY = panelY + 148;
+    const maxR = 80;
 
     rings.forEach((ring, idx) => {
-      const r = maxR - idx * 22;
+      const r = maxR - idx * 21;
       const selected = idx === astro.selectedRing;
       const aligned = isRingAligned(ring);
 
@@ -1504,50 +1560,63 @@
     });
 
     // Ring readout on the right
-    const listX = panelX + 245;
-    const compact = rings.length >= 4;
-    let listY = panelY + (compact ? 64 : 76);
-    const rowH = compact ? 38 : 46;
-    const rowStep = compact ? 46 : 58;
-
     rings.forEach((ring, idx) => {
+      const rect = ringRects[idx];
       const selected = idx === astro.selectedRing;
+      const hovered = pointInRect(input.mouse.x, input.mouse.y, rect);
       const aligned = isRingAligned(ring);
 
-      ctx.fillStyle = selected ? "rgba(107, 224, 255, 0.14)" : "rgba(255, 255, 255, 0.03)";
-      ctx.fillRect(listX, listY - 16, 272, rowH);
-      if (selected) {
-        ctx.strokeStyle = "#6be0ff";
+      ctx.fillStyle = selected
+        ? "rgba(107, 224, 255, 0.16)"
+        : hovered
+          ? "rgba(212, 175, 99, 0.1)"
+          : "rgba(255, 255, 255, 0.03)";
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      if (selected || hovered) {
+        ctx.strokeStyle = selected ? "#6be0ff" : "#d4af63";
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(listX, listY - 16, 272, rowH);
+        ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
       }
 
       ctx.fillStyle = selected ? "#6be0ff" : "#e6dcc6";
       ctx.font = compact ? "bold 13px Trebuchet MS, sans-serif" : "bold 14px Trebuchet MS, sans-serif";
-      ctx.fillText(`${selected ? "▶ " : ""}${ring.label}`, listX + 10, listY);
+      ctx.fillText(`${selected ? "▶ " : ""}${ring.label}`, rect.x + 10, rect.y + 16);
 
       ctx.fillStyle = aligned ? "#5fe39d" : "#ffd27a";
       ctx.font = compact ? "12px Trebuchet MS, sans-serif" : "13px Trebuchet MS, sans-serif";
       const statusText = aligned ? "Ring aligned" : "Ring needs adjustment";
       ctx.fillText(
         `Current: ${ring.angle}°  |  Target: ${ring.targetAngle}°  (${statusText})`,
-        listX + 10,
-        listY + (compact ? 16 : 19)
+        rect.x + 10,
+        rect.y + (compact ? 32 : 35)
       );
-
-      listY += rowStep;
     });
+
+    // Clickable -15° / +15° rotation buttons
+    for (const btn of [minusBtn, plusBtn]) {
+      const hovered = pointInRect(input.mouse.x, input.mouse.y, btn);
+      ctx.fillStyle = hovered ? "rgba(212, 175, 99, 0.25)" : "rgba(9, 28, 42, 0.95)";
+      ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+      ctx.strokeStyle = hovered ? "#ffd27a" : "#d4af63";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+      ctx.fillStyle = "#f2e5c9";
+      ctx.font = "bold 12px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + 17);
+      ctx.textAlign = "left";
+    }
 
     ctx.fillStyle = "#b8cad8";
     ctx.font = "13px Trebuchet MS, sans-serif";
-    ctx.fillText(getAstrolabeFeedback(), panelX + 20, panelY + panelH - 34);
+    ctx.fillText(getAstrolabeFeedback(), panelX + 20, panelY + panelH - 30);
 
     ctx.fillStyle = "#8fb4cc";
     ctx.font = "12px Trebuchet MS, sans-serif";
     ctx.fillText(
-      "W/S or ↑/↓: Select Ring   |   A/D or ←/→: Rotate 15°   |   E: Exit",
+      "Click / W,S: Select Ring   |   + / − or A,D: Rotate 15°   |   E: Exit",
       panelX + 20,
-      panelY + panelH - 14
+      panelY + panelH - 12
     );
     ctx.restore();
   }
