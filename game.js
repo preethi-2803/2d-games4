@@ -1192,25 +1192,40 @@
     ctx.fillRect(eyeX, p.y + 6, 6, 5);
   }
 
+  function drawBrassFrame(x, y, w, h, accent = "#d4af63") {
+    ctx.fillStyle = "rgba(5, 16, 26, 0.9)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = "rgba(212, 175, 99, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+
+    // Corner brass rivets
+    ctx.fillStyle = accent;
+    const r = 2.2;
+    ctx.fillRect(x + 6, y + 6, r * 2, r * 2);
+    ctx.fillRect(x + w - 10, y + 6, r * 2, r * 2);
+    ctx.fillRect(x + 6, y + h - 10, r * 2, r * 2);
+    ctx.fillRect(x + w - 10, y + h - 10, r * 2, r * 2);
+  }
+
   function drawHUD(level) {
     ctx.save();
-    ctx.fillStyle = "rgba(5, 14, 22, 0.84)";
-    ctx.fillRect(14, 10, CANVAS_WIDTH - 28, 62);
-    ctx.strokeStyle = "rgba(217, 178, 95, 0.55)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(14, 10, CANVAS_WIDTH - 28, 62);
+    drawBrassFrame(14, 10, CANVAS_WIDTH - 28, 62, "rgba(212, 175, 99, 0.65)");
 
-    ctx.fillStyle = "#f4d48c";
-    ctx.font = "bold 13px Trebuchet MS, sans-serif";
-    ctx.fillText("GALLEON ASTROLABE", 28, 28);
+    ctx.fillStyle = "#d4af63";
+    ctx.font = "bold 12px Georgia, serif";
+    ctx.fillText("GALLEON ASTROLABE", 30, 29);
 
     ctx.fillStyle = "#f2e5c9";
-    ctx.font = "bold 15px Trebuchet MS, sans-serif";
-    ctx.fillText(level.name, 185, 28);
+    ctx.font = "bold 15px Georgia, serif";
+    ctx.fillText(`(${gameState.levelIndex + 1}/${LEVELS.length})  ${level.name}`, 185, 29);
 
-    ctx.fillStyle = "#b8cad8";
-    ctx.font = "13px Trebuchet MS, sans-serif";
-    ctx.fillText(`Objective: ${level.objective}`, 28, 52);
+    ctx.fillStyle = "#c9bfa8";
+    ctx.font = "12px Trebuchet MS, sans-serif";
+    ctx.fillText(`Objective: ${level.objective}`, 30, 53);
 
     const rings = gameState.astrolabe.rings;
     const alignedRings = rings.filter(isRingAligned).length;
@@ -1218,30 +1233,28 @@
     const alignedMirrors = mirrors.filter(isMirrorAligned).length;
 
     ctx.textAlign = "right";
-    ctx.fillStyle = alignedRings === rings.length ? "#5fe39d" : "#d2e0ea";
+    ctx.fillStyle = alignedRings === rings.length ? "#5fe39d" : "#e6dcc6";
     ctx.font = "bold 13px Trebuchet MS, sans-serif";
-    ctx.fillText(`Rings: ${alignedRings}/${rings.length}`, CANVAS_WIDTH - 135, 28);
+    ctx.fillText(`Rings: ${alignedRings}/${rings.length}`, CANVAS_WIDTH - 148, 29);
 
-    ctx.fillStyle = alignedMirrors === mirrors.length ? "#5fe39d" : "#d2e0ea";
-    ctx.fillText(`Mirrors: ${alignedMirrors}/${mirrors.length}`, CANVAS_WIDTH - 135, 52);
+    ctx.fillStyle = alignedMirrors === mirrors.length ? "#5fe39d" : "#e6dcc6";
+    ctx.fillText(`Mirrors: ${alignedMirrors}/${mirrors.length}`, CANVAS_WIDTH - 148, 53);
 
     const seconds = Math.ceil(gameState.dawnRemaining);
-    ctx.fillStyle = seconds <= 15 ? "#ff7a6b" : "#ffd27a";
-    ctx.font = "bold 20px Trebuchet MS, sans-serif";
-    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 28, 36);
+    const urgent = seconds <= 15;
+    const pulse = urgent ? 0.72 + 0.28 * Math.sin(performance.now() * 0.01) : 1;
+    ctx.fillStyle = urgent ? `rgba(255, 122, 107, ${pulse})` : "#ffd27a";
+    ctx.font = "bold 20px Georgia, serif";
+    ctx.fillText(`Dawn: ${seconds}s`, CANVAS_WIDTH - 30, 36);
 
-    ctx.fillStyle = audio.muted ? "#8fb4cc" : "#b8cad8";
+    ctx.fillStyle = audio.muted ? "#8a9ba8" : "#c9bfa8";
     ctx.font = "11px Trebuchet MS, sans-serif";
-    ctx.fillText(`[M] Sound: ${audio.muted ? "OFF" : "ON"}`, CANVAS_WIDTH - 28, 56);
+    ctx.fillText(`[M] Sound: ${audio.muted ? "OFF" : "ON"}`, CANVAS_WIDTH - 30, 55);
     ctx.textAlign = "left";
 
     if (gameState.statusTimer > 0 && gameState.statusMessage) {
-      ctx.fillStyle = "rgba(8, 22, 34, 0.9)";
-      ctx.fillRect(CANVAS_WIDTH / 2 - 230, 78, 460, 28);
-      ctx.strokeStyle = "rgba(217, 178, 95, 0.45)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(CANVAS_WIDTH / 2 - 230, 78, 460, 28);
-      ctx.fillStyle = "#e8d29c";
+      drawBrassFrame(CANVAS_WIDTH / 2 - 235, 78, 470, 28, "rgba(212, 175, 99, 0.5)");
+      ctx.fillStyle = "#f2e5c9";
       ctx.font = "13px Trebuchet MS, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(gameState.statusMessage, CANVAS_WIDTH / 2, 96);
@@ -1250,34 +1263,46 @@
     ctx.restore();
   }
 
-  function drawOverlay(title, subtitle, prompt, accentColor = "#f4d48c") {
+  function drawOverlay(title, subtitle, prompt, accentColor = "#d4af63", showEmblem = false) {
     ctx.save();
-    ctx.fillStyle = "rgba(3, 10, 16, 0.78)";
+    ctx.fillStyle = "rgba(3, 10, 16, 0.8)";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    const boxW = 700;
-    const boxH = 210;
+    if (showEmblem) {
+      const t = performance.now() * 0.0004;
+      ctx.save();
+      ctx.translate(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+      ctx.rotate(t);
+      ctx.strokeStyle = "rgba(212, 175, 99, 0.14)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 190, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 145, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const boxW = 720;
+    const boxH = 220;
     const boxX = (CANVAS_WIDTH - boxW) / 2;
     const boxY = (CANVAS_HEIGHT - boxH) / 2;
 
-    ctx.fillStyle = "rgba(6, 18, 28, 0.94)";
-    ctx.fillRect(boxX, boxY, boxW, boxH);
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(boxX, boxY, boxW, boxH);
+    drawBrassFrame(boxX, boxY, boxW, boxH, accentColor);
 
     ctx.textAlign = "center";
     ctx.fillStyle = accentColor;
-    ctx.font = "bold 34px Trebuchet MS, sans-serif";
-    ctx.fillText(title, CANVAS_WIDTH / 2, boxY + 66);
+    ctx.font = "bold 32px Georgia, serif";
+    ctx.fillText(title, CANVAS_WIDTH / 2, boxY + 68);
 
-    ctx.fillStyle = "#d2e0ea";
+    ctx.fillStyle = "#f2e5c9";
     ctx.font = "17px Trebuchet MS, sans-serif";
-    ctx.fillText(subtitle, CANVAS_WIDTH / 2, boxY + 114);
+    ctx.fillText(subtitle, CANVAS_WIDTH / 2, boxY + 116);
 
-    ctx.fillStyle = "#9bc1d9";
+    ctx.fillStyle = "#b8cad8";
     ctx.font = "14px Trebuchet MS, sans-serif";
-    ctx.fillText(prompt, CANVAS_WIDTH / 2, boxY + 164);
+    ctx.fillText(prompt, CANVAS_WIDTH / 2, boxY + 168);
     ctx.textAlign = "left";
     ctx.restore();
   }
@@ -1398,8 +1423,10 @@
       drawLevel(LEVELS[0]);
       drawOverlay(
         "G0527 – GALLEON ASTROLABE",
-        "Align sunken rigging astrolabes before dawn breaks.",
-        "Press ENTER or Click to Begin  |  A/D or Arrows: Move  |  Space: Jump  |  E: Interact  |  R: Restart"
+        "Chart the sunken decks and triangulate star bearings before dawn.",
+        "ENTER / Click: Begin  |  A/D: Move  |  Space: Jump  |  E: Interact  |  R: Restart  |  M: Sound",
+        "#d4af63",
+        true
       );
       return;
     }
@@ -1415,20 +1442,24 @@
     if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
       drawOverlay(
         "DECK ALIGNED",
-        `${level.name} complete.`,
-        "Press ENTER or Click to continue to the next deck."
+        `${level.name} complete (${gameState.levelIndex + 1}/${LEVELS.length}).`,
+        "Press ENTER or Click to sail to the next deck.",
+        "#5fe39d"
       );
     } else if (gameState.mode === GAME_STATES.WON) {
       drawOverlay(
-        "STAR BEARINGS TRIANGULATED",
-        "You aligned the galleon astrolabe before dawn!",
-        "Press R to play again."
+        "ZENITH TRIANGULATED — VOYAGE COMPLETE",
+        "All 10 galleon decks aligned before dawn broke!",
+        "Press R to replay the final deck.",
+        "#ffd27a",
+        true
       );
     } else if (gameState.mode === GAME_STATES.LOST) {
       drawOverlay(
         "DAWN HAS BROKEN",
         "The stars faded before the bearings were aligned.",
-        "Press R to restart."
+        "Press R to chart a fresh attempt.",
+        "#ff7a6b"
       );
     }
   }
