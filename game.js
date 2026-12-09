@@ -71,7 +71,7 @@
         { x: 360, y: 310, w: 220, h: 18, kind: "deck" },
         { x: 660, y: 355, w: 180, h: 18, kind: "deck" },
         { x: 720, y: 255, w: 180, h: 18, kind: "rigging" },
-        { x: 420, y: 175, w: 160, h: 18, kind: "rigging" },
+        { x: 435, y: 175, w: 160, h: 18, kind: "rigging" },
         { x: 120, y: 200, w: 160, h: 18, kind: "rigging" }
       ],
       astrolabeNodes: [
@@ -319,7 +319,7 @@
         { x: 350, y: 488, w: 240, h: 52, kind: "hull" },
         { x: 680, y: 488, w: 280, h: 52, kind: "hull" },
         { x: 90, y: 394, w: 140, h: 18, kind: "deck" },
-        { x: 370, y: 320, w: 200, h: 18, kind: "deck" },
+        { x: 355, y: 320, w: 200, h: 18, kind: "deck" },
         { x: 690, y: 394, w: 160, h: 18, kind: "deck" },
         { x: 680, y: 242, w: 170, h: 18, kind: "rigging" },
         { x: 390, y: 174, w: 170, h: 18, kind: "rigging" }
@@ -351,7 +351,7 @@
       ballastZones: [
         { x: 360, y: 452, w: 36, h: 36, minX: 355, maxX: 585, speed: 175, dir: 1 },
         { x: 700, y: 452, w: 36, h: 36, minX: 685, maxX: 945, speed: 160, dir: -1 },
-        { x: 380, y: 284, w: 34, h: 36, minX: 375, maxX: 565, speed: 140, dir: 1 },
+        { x: 380, y: 284, w: 34, h: 36, minX: 360, maxX: 550, speed: 140, dir: 1 },
         { x: 690, y: 206, w: 32, h: 36, minX: 685, maxX: 845, speed: 125, dir: -1 }
       ]
     },
