@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, loadBestCampaignTime, createCampaignStats, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, startGame, advanceLevel, selectLevel, loadMaxUnlockedLevel, saveMaxUnlockedLevel, loadBestCampaignTime, saveBestCampaignTime, togglePause, restartCurrentRun, restartCampaign, update, updateBallasts, updateAmbientEffects, activateSwitch, updateAstrolabeInteraction, getAstrolabeModalLayout, getStarlightBeamState, getPlayerAnimState, handleInteractions, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -792,3 +792,72 @@ assert.strictEqual(api.gameState.stats.isReplay, false, "restartCampaign resets 
 console.log("PASS: Replay Statistics Isolation Regression Tests");
 
 console.log("\nALL REPLAY ISOLATION TESTS PASSED.");
+
+// 1. Start Game After Replay
+api.gameState.maxUnlockedLevel = 5;
+api.selectLevel(3);
+assert.strictEqual(api.gameState.stats.isReplay, true, "selectLevel sets isReplay");
+api.startGame();
+assert.strictEqual(api.gameState.stats.isReplay, false, "startGame resets isReplay to false");
+assert.strictEqual(api.gameState.stats.totalTime, 0, "startGame resets totalTime");
+assert.strictEqual(api.gameState.stats.levelsCompleted, 0, "startGame resets levelsCompleted");
+assert.strictEqual(api.gameState.maxUnlockedLevel, 5, "startGame preserves maxUnlockedLevel");
+console.log("PASS: Start Game After Replay");
+
+// 2. Complete Sequential Campaign (Level 1 -> Level 10)
+api.startGame();
+for (let i = 0; i < 10; i++) {
+  assert.strictEqual(api.gameState.levelIndex, i, `Expected levelIndex ${i}`);
+  api.update(0.05);
+  api.gameState.astrolabe.rings.forEach((r) => {
+    r.angle = r.targetAngle;
+  });
+  api.gameState.mirrors.forEach((m) => {
+    m.angleDeg = m.targetAngleDeg;
+  });
+  assert.strictEqual(api.checkTriangulationComplete(), true, `Level ${i + 1} completes`);
+  if (i < 9) {
+    assert.strictEqual(api.gameState.mode, api.GAME_STATES.LEVEL_COMPLETE, `Level ${i + 1} -> LEVEL_COMPLETE`);
+    api.advanceLevel();
+  } else {
+    assert.strictEqual(api.gameState.mode, api.GAME_STATES.WON, "Level 10 -> WON");
+  }
+}
+assert.strictEqual(api.gameState.stats.levelsCompleted, 10, "All 10 levels recorded");
+assert.strictEqual(Object.keys(api.gameState.stats.perLevel).length, 10, "All 10 perLevel entries populated");
+assert(Math.abs(api.gameState.stats.totalTime - 0.5) < 1e-6, "totalTime accumulated across 10 levels");
+console.log("PASS: Complete Sequential Campaign (Levels 1–10)");
+
+// 3. Slower Run Does Not Replace Best
+api.startGame();
+api.gameState.stats.bestTime = 10.0;
+api.loadLevel(9);
+api.gameState.mode = api.GAME_STATES.PLAYING;
+api.gameState.stats.totalTime = 25.0;
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.stats.bestTime, 10.0, "Slower run must not replace bestTime");
+console.log("PASS: Slower Run Does Not Replace Best");
+
+// 4. Equal-Time Run Does Not Replace Best
+api.startGame();
+api.gameState.stats.bestTime = 10.0;
+api.loadLevel(9);
+api.gameState.mode = api.GAME_STATES.PLAYING;
+api.gameState.stats.totalTime = 10.0;
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.checkTriangulationComplete();
+assert.strictEqual(api.gameState.stats.bestTime, 10.0, "Equal-time run must not replace bestTime");
+console.log("PASS: Equal-Time Run Does Not Replace Best");
+
+console.log("\nALL ADDITIONAL REGRESSION TESTS PASSED.");
