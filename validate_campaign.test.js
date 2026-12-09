@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, restartCurrentRun, update, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, restartCurrentRun, update, updateBallasts, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -321,3 +321,78 @@ assert.strictEqual(
 console.log("PASS: Dawn Countdown & LOST transition");
 
 console.log("\nALL RESTART & DAWN COUNTDOWN TESTS PASSED.");
+
+// --- Test Group A: Ballast Patrol Movement ---
+setupLevelForTest(1); // Level 2 has 3 ballasts
+const b0 = api.gameState.ballasts[0];
+const b1 = api.gameState.ballasts[1];
+const startX0 = b0.x;
+const startX1 = b1.x;
+api.updateBallasts(0.1, LEVELS[1]);
+assert(b0.x > startX0 && b0.dir === 1, "Ballast 0 should move right");
+assert(b1.x < startX1 && b1.dir === -1, "Ballast 1 should move left independently");
+
+// Reversal at maxX
+b0.x = b0.maxX - b0.w - 1;
+b0.dir = 1;
+api.updateBallasts(0.1, LEVELS[1]);
+assert.strictEqual(b0.x, b0.maxX - b0.w, "Ballast must clamp at maxX - w");
+assert.strictEqual(b0.dir, -1, "Ballast must reverse to -1 at maxX");
+
+// Reversal at minX
+b0.x = b0.minX + 1;
+b0.dir = -1;
+api.updateBallasts(0.1, LEVELS[1]);
+assert.strictEqual(b0.x, b0.minX, "Ballast must clamp at minX");
+assert.strictEqual(b0.dir, 1, "Ballast must reverse to 1 at minX");
+console.log("PASS: Ballast Patrol Movement & Boundary Reversal");
+
+// --- Test Group B: Ballast Collision & Invulnerability ---
+setupLevelForTest(1);
+const colBallast = api.gameState.ballasts[0];
+api.gameState.player.x = colBallast.x;
+api.gameState.player.y = colBallast.y;
+api.updateBallasts(0.01, LEVELS[1]);
+assert.strictEqual(api.gameState.player.x, LEVELS[1].spawn.x, "Collision must respawn player x");
+assert.strictEqual(api.gameState.player.y, LEVELS[1].spawn.y, "Collision must respawn player y");
+assert(Math.abs(api.gameState.player.invulnTimer - 1.2) < 1e-6, "invulnTimer must be 1.2s");
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Collision must keep PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 1, "Collision must not change levelIndex");
+assert.strictEqual(playedSounds.filter((s) => s === "ballastHit").length, 1, "ballastHit plays once");
+
+// Overlap during invulnerability should not respawn
+const overlapX = colBallast.x;
+api.gameState.player.x = overlapX;
+api.gameState.player.y = colBallast.y;
+api.updateBallasts(0.05, LEVELS[1]);
+assert.strictEqual(api.gameState.player.x, overlapX, "No respawn while invulnerable");
+assert.strictEqual(playedSounds.filter((s) => s === "ballastHit").length, 1, "No extra ballastHit");
+
+// Expire invulnerability (1.2s total) and collide again
+for (let k = 0; k < 25; k++) {
+  api.updateBallasts(0.05, LEVELS[1]);
+}
+assert.strictEqual(api.gameState.player.invulnTimer, 0, "invulnTimer must expire to 0");
+api.gameState.player.x = colBallast.x;
+api.gameState.player.y = colBallast.y;
+api.updateBallasts(0.01, LEVELS[1]);
+assert.strictEqual(api.gameState.player.x, LEVELS[1].spawn.x, "Collision triggers again after expiry");
+assert.strictEqual(playedSounds.filter((s) => s === "ballastHit").length, 2, "ballastHit plays again");
+console.log("PASS: Ballast Collision & Invulnerability");
+
+// --- Test Group C: Ballast State Safety ---
+setupLevelForTest(1);
+for (const nonPlayingMode of [
+  api.GAME_STATES.MENU,
+  api.GAME_STATES.LEVEL_COMPLETE,
+  api.GAME_STATES.WON,
+  api.GAME_STATES.LOST
+]) {
+  api.gameState.mode = nonPlayingMode;
+  const bx = api.gameState.ballasts[0].x;
+  api.update(0.05);
+  assert.strictEqual(api.gameState.ballasts[0].x, bx, `Ballasts must pause in ${nonPlayingMode}`);
+}
+console.log("PASS: Ballast State Safety");
+
+console.log("\nALL BALLAST PATROL & COLLISION TESTS PASSED.");
