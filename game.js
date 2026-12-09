@@ -354,6 +354,104 @@
         { x: 380, y: 284, w: 34, h: 36, minX: 375, maxX: 565, speed: 140, dir: 1 },
         { x: 690, y: 206, w: 32, h: 36, minX: 685, maxX: 845, speed: 125, dir: -1 }
       ]
+    },
+    {
+      id: 9,
+      name: "Level 9: Mainmast Tempest",
+      dawnSeconds: 70,
+      objective: "Climb the mainmast rigging, set 3 mirrors, and align 4 rings.",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 960, h: 52, kind: "hull" },
+        { x: 70, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 310, y: 326, w: 220, h: 18, kind: "deck" },
+        { x: 620, y: 396, w: 180, h: 18, kind: "deck" },
+        { x: 640, y: 248, w: 180, h: 18, kind: "rigging" },
+        { x: 160, y: 236, w: 170, h: 18, kind: "rigging" },
+        { x: 400, y: 164, w: 170, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 485,
+          y: 114,
+          r: 26,
+          label: "Mainmast Ring",
+          rings: [
+            { label: "Outer Ring", initialAngle: 0, targetAngle: 75 },
+            { label: "Upper Ring", initialAngle: 60, targetAngle: 195 },
+            { label: "Lower Ring", initialAngle: 180, targetAngle: 315 },
+            { label: "Inner Ring", initialAngle: 270, targetAngle: 135 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 145, y: 300, size: 36, angleDeg: 45, targetAngleDeg: 135 },
+        { id: "m2", x: 710, y: 300, size: 36, angleDeg: 135, targetAngleDeg: 270 },
+        { id: "m3", x: 245, y: 165, size: 36, angleDeg: 315, targetAngleDeg: 45 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 135, y: 378, mirrorId: "m1", label: "Port Mainmast Switch" },
+        { id: "s2", x: 710, y: 378, mirrorId: "m2", label: "Starboard Mainmast Switch" },
+        { id: "s3", x: 245, y: 218, mirrorId: "m3", label: "Topmast Switch" }
+      ],
+      ballastZones: [
+        { x: 240, y: 452, w: 36, h: 36, minX: 220, maxX: 560, speed: 175, dir: 1 },
+        { x: 810, y: 452, w: 34, h: 36, minX: 600, maxX: 940, speed: 165, dir: -1 },
+        { x: 320, y: 290, w: 34, h: 36, minX: 315, maxX: 525, speed: 145, dir: 1 },
+        { x: 650, y: 212, w: 32, h: 36, minX: 645, maxX: 815, speed: 130, dir: -1 },
+        { x: 170, y: 200, w: 32, h: 36, minX: 165, maxX: 325, speed: 120, dir: 1 }
+      ]
+    },
+    {
+      id: 10,
+      name: "Level 10: Zenith Observatory",
+      dawnSeconds: 70,
+      objective: "Set all 4 observatory mirrors, brave 5 ballasts, and triangulate!",
+      spawn: { x: 48, y: 420 },
+      platforms: [
+        { x: 0, y: 488, w: 280, h: 52, kind: "hull" },
+        { x: 360, y: 488, w: 240, h: 52, kind: "hull" },
+        { x: 680, y: 488, w: 280, h: 52, kind: "hull" },
+        { x: 80, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 730, y: 396, w: 150, h: 18, kind: "deck" },
+        { x: 340, y: 318, w: 280, h: 18, kind: "deck" },
+        { x: 120, y: 238, w: 160, h: 18, kind: "rigging" },
+        { x: 680, y: 238, w: 160, h: 18, kind: "rigging" },
+        { x: 395, y: 162, w: 170, h: 18, kind: "rigging" }
+      ],
+      astrolabeNodes: [
+        {
+          x: 480,
+          y: 112,
+          r: 26,
+          label: "Zenith Observatory",
+          rings: [
+            { label: "Outer Ring", initialAngle: 30, targetAngle: 165 },
+            { label: "Upper Ring", initialAngle: 150, targetAngle: 285 },
+            { label: "Lower Ring", initialAngle: 270, targetAngle: 45 },
+            { label: "Inner Ring", initialAngle: 90, targetAngle: 225 }
+          ]
+        }
+      ],
+      mirrorNodes: [
+        { id: "m1", x: 150, y: 310, size: 36, angleDeg: 0, targetAngleDeg: 45 },
+        { id: "m2", x: 810, y: 310, size: 36, angleDeg: 45, targetAngleDeg: 135 },
+        { id: "m3", x: 200, y: 165, size: 36, angleDeg: 135, targetAngleDeg: 225 },
+        { id: "m4", x: 760, y: 165, size: 36, angleDeg: 225, targetAngleDeg: 315 }
+      ],
+      mirrorSwitches: [
+        { id: "s1", x: 145, y: 378, mirrorId: "m1", label: "Lower Port Switch" },
+        { id: "s2", x: 805, y: 378, mirrorId: "m2", label: "Lower Starboard Switch" },
+        { id: "s3", x: 195, y: 220, mirrorId: "m3", label: "Upper Port Switch" },
+        { id: "s4", x: 765, y: 220, mirrorId: "m4", label: "Upper Starboard Switch" }
+      ],
+      ballastZones: [
+        { x: 370, y: 452, w: 36, h: 36, minX: 365, maxX: 595, speed: 190, dir: 1 },
+        { x: 700, y: 452, w: 36, h: 36, minX: 685, maxX: 945, speed: 175, dir: -1 },
+        { x: 350, y: 282, w: 34, h: 36, minX: 345, maxX: 615, speed: 160, dir: 1 },
+        { x: 130, y: 202, w: 32, h: 36, minX: 125, maxX: 275, speed: 135, dir: -1 },
+        { x: 690, y: 202, w: 32, h: 36, minX: 685, maxX: 835, speed: 135, dir: 1 }
+      ]
     }
   ];
 
