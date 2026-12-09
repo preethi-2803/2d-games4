@@ -52,7 +52,7 @@ const instrumented = source
   )
   .replace(
     "  bindEvents();",
-    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
+    "  globalThis.__TEST_API__ = { GAME_STATES, gameState, input, loadLevel, restartCurrentRun, update, activateSwitch, updateAstrolabeInteraction, checkTriangulationComplete, audio };\n  bindEvents();"
   );
 
 vm.runInNewContext(instrumented, sandbox);
@@ -236,3 +236,88 @@ assert.strictEqual(
 console.log("PASS: Duplicate completion protection");
 
 console.log("\nALL TRIANGULATION REGRESSION TESTS PASSED.");
+
+// --- Test Group A: Restart Current Run ---
+setupLevelForTest(1); // Level 2 (has rings, mirrors, ballasts)
+const lvl2 = LEVELS[1];
+api.gameState.player.x = 700;
+api.gameState.player.y = 200;
+api.gameState.player.vx = 150;
+api.gameState.player.vy = -200;
+api.gameState.player.invulnTimer = 0.9;
+api.gameState.dawnRemaining = 12.5;
+api.gameState.astrolabe.active = true;
+api.gameState.astrolabe.selectedRing = 2;
+api.gameState.astrolabe.rings.forEach((r) => {
+  r.angle = r.targetAngle;
+});
+api.gameState.mirrors.forEach((m) => {
+  m.angleDeg = m.targetAngleDeg;
+});
+api.gameState.ballasts[0].x = api.gameState.ballasts[0].minX + 5;
+api.gameState.ballasts[0].dir = -1;
+
+api.restartCurrentRun();
+
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.PLAYING, "Restart must return to PLAYING");
+assert.strictEqual(api.gameState.levelIndex, 1, "Restart must preserve current levelIndex");
+assert.strictEqual(api.gameState.player.x, lvl2.spawn.x, "Player x must reset to spawn");
+assert.strictEqual(api.gameState.player.y, lvl2.spawn.y, "Player y must reset to spawn");
+assert.strictEqual(api.gameState.player.vx, 0, "Player vx must reset to 0");
+assert.strictEqual(api.gameState.player.vy, 0, "Player vy must reset to 0");
+assert.strictEqual(api.gameState.player.invulnTimer, 0, "Player invulnTimer must reset to 0");
+assert.strictEqual(api.gameState.dawnRemaining, lvl2.dawnSeconds, "Dawn timer must reset");
+assert.strictEqual(api.gameState.astrolabe.active, false, "Astrolabe active must reset to false");
+assert.strictEqual(api.gameState.astrolabe.selectedRing, 0, "Selected ring must reset to 0");
+api.gameState.astrolabe.rings.forEach((r, idx) => {
+  assert.strictEqual(r.angle, lvl2.astrolabeNodes[0].rings[idx].initialAngle, "Ring angle must reset");
+});
+api.gameState.mirrors.forEach((m, idx) => {
+  assert.strictEqual(m.angleDeg, lvl2.mirrorNodes[idx].angleDeg, "Mirror angle must reset");
+});
+assert.strictEqual(api.gameState.ballasts[0].x, lvl2.ballastZones[0].x, "Ballast x must reset");
+assert.strictEqual(api.gameState.ballasts[0].dir, lvl2.ballastZones[0].dir, "Ballast dir must reset");
+console.log("PASS: Restart Current Run resets all state and preserves level");
+
+// --- Test Group B: Dawn Countdown ---
+setupLevelForTest(0);
+const initialDawn = api.gameState.dawnRemaining;
+api.update(0.04);
+assert(api.gameState.dawnRemaining < initialDawn, "Dawn timer must decrease while PLAYING");
+
+for (const nonPlayingMode of [
+  api.GAME_STATES.MENU,
+  api.GAME_STATES.LEVEL_COMPLETE,
+  api.GAME_STATES.WON,
+  api.GAME_STATES.LOST
+]) {
+  api.gameState.mode = nonPlayingMode;
+  const before = api.gameState.dawnRemaining;
+  api.update(0.05);
+  assert.strictEqual(
+    api.gameState.dawnRemaining,
+    before,
+    `Dawn timer must not decrease in ${nonPlayingMode}`
+  );
+}
+
+// Cross zero deterministically
+setupLevelForTest(0);
+api.gameState.dawnRemaining = 0.02;
+api.update(0.05);
+assert.strictEqual(api.gameState.mode, api.GAME_STATES.LOST, "Crossing zero must transition to LOST");
+assert.strictEqual(api.gameState.dawnRemaining, 0, "Dawn timer must clamp at 0");
+assert.strictEqual(
+  playedSounds.filter((s) => s === "lose").length,
+  1,
+  "lose sound must play exactly once"
+);
+api.update(0.05);
+assert.strictEqual(
+  playedSounds.filter((s) => s === "lose").length,
+  1,
+  "Further update calls must not replay lose sound"
+);
+console.log("PASS: Dawn Countdown & LOST transition");
+
+console.log("\nALL RESTART & DAWN COUNTDOWN TESTS PASSED.");
