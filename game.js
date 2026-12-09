@@ -825,6 +825,27 @@
     return null;
   }
 
+  function checkTriangulationComplete() {
+    const astro = gameState.astrolabe;
+    if (astro.triangulated || gameState.mode !== GAME_STATES.PLAYING) {
+      return false;
+    }
+    if (astro.rings.length === 0 || !astro.rings.every(isRingAligned) || !areAllMirrorsAligned()) {
+      return false;
+    }
+    astro.triangulated = true;
+    astro.active = false;
+    setStatus("Star bearing successfully triangulated!", 2.5);
+    if (gameState.levelIndex + 1 < LEVELS.length) {
+      audio.play("levelComplete");
+      gameState.mode = GAME_STATES.LEVEL_COMPLETE;
+    } else {
+      audio.play("win");
+      gameState.mode = GAME_STATES.WON;
+    }
+    return true;
+  }
+
   function activateSwitch(sw) {
     const mirror = gameState.mirrors.find((m) => m.id === sw.mirrorId);
     if (!mirror) return;
@@ -832,6 +853,7 @@
     audio.play("mirrorSwitch");
     const alignedText = isMirrorAligned(mirror) ? "Aligned!" : `Target: ${mirror.targetAngleDeg}°`;
     setStatus(`${sw.label}: Mirror rotated to ${mirror.angleDeg}° (${alignedText})`, 1.8);
+    checkTriangulationComplete();
   }
 
   function getAstrolabeFeedback() {
@@ -889,22 +911,12 @@
       } else {
         audio.play("rotate");
       }
-      const allAligned = rings.every(isRingAligned);
-      if (allAligned && areAllMirrorsAligned()) {
-        astro.triangulated = true;
-        astro.active = false;
-        setStatus("Star bearing successfully triangulated!", 2.5);
-        if (gameState.levelIndex + 1 < LEVELS.length) {
-          audio.play("levelComplete");
-          gameState.mode = GAME_STATES.LEVEL_COMPLETE;
+      if (!checkTriangulationComplete()) {
+        if (rings.every(isRingAligned) && !areAllMirrorsAligned()) {
+          setStatus("Rings aligned, but mirror panels need rotation!", 1.8);
         } else {
-          audio.play("win");
-          gameState.mode = GAME_STATES.WON;
+          setStatus(getAstrolabeFeedback(), 1.2);
         }
-      } else if (allAligned && !areAllMirrorsAligned()) {
-        setStatus("Rings aligned, but mirror panels need rotation!", 1.8);
-      } else {
-        setStatus(getAstrolabeFeedback(), 1.2);
       }
     }
   }
